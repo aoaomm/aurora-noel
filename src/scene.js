@@ -223,8 +223,9 @@ export function createWorld(element, options) {
   observer.observe(element)
   resize()
 
-  // 真机兜底：进站三秒内持续掉帧就降一档（DPR→1、关辉光），只降一次不回弹
-  let probeFrames=0, probeElapsed=0, probed=Boolean(lite)
+  // 真机兜底：预热 1 秒后开始计样，采满 90 帧或 2 秒就判定；均值 >26ms 降一档，只降一次不回弹
+  // 全程按时间推进，避免"卡到凑不满帧数就永远不判定"
+  let probeStart=0, sampling=false, sampleFrames=0, sampleElapsed=0, probed=Boolean(lite)
   function degrade() {
     if(degraded||lite)return
     degraded=true
@@ -243,12 +244,16 @@ export function createWorld(element, options) {
     const dt=prev===null?1/60:Math.min(.14,Math.max(0,(now-prev)/1000))
     prev=now
     if(!probed) {
-      probeFrames++
-      // 跳过前 30 帧：着色器编译与首帧上传的尖峰不算进均值
-      if(probeFrames>30)probeElapsed+=dt
-      if(probeFrames>=120) {
-        probed=true
-        if(probeElapsed/90>.026)degrade()
+      if(!probeStart)probeStart=now
+      // 前一秒不采样：着色器编译与首帧上传的尖峰不算数
+      if(!sampling && now-probeStart>=1000)sampling=true
+      if(sampling) {
+        sampleFrames++
+        sampleElapsed+=dt
+        if(sampleElapsed>=2 || sampleFrames>=90) {
+          probed=true
+          if(sampleElapsed/sampleFrames>.026)degrade()
+        }
       }
     }
     if(!reduce)time+=dt
@@ -276,6 +281,9 @@ export function createWorld(element, options) {
     else {worldPass.renderToScreen=true;worldPass.render(renderer,null,null)}
   }
   frameId=requestAnimationFrame(tick)
+  // 开发期调试入口（生产构建里 import.meta.env.DEV 为 false，会被摇掉）
+  if(import.meta.env.DEV)globalThis.__aurora={degrade,probe:()=>({sampleFrames,sampleElapsed,probed,degraded})}
+
   return {
     config: tree.update,
     photos: gallery.update,
