@@ -95,15 +95,34 @@ export function makeSky(lite) {
   terrain.frustumCulled = false
   terrain.renderOrder = 1
   scene.add(terrain)
+  let drawnWidth = 0, drawnHeight = 0, repaint = 0
+  const paint = (width, height) => {
+    drawnWidth = width
+    drawnHeight = height
+    drawTerrain(texture.image, width, height, lite)
+    texture.needsUpdate = true
+  }
   return {
     scene, camera, uniforms,
     resize(width, height) {
       uniforms.aspect.value = width / height
       uniforms.mobile.value = width < 760 ? 1 : 0
-      drawTerrain(texture.image, width, height, lite)
-      texture.needsUpdate = true
+      // 首帧必须同步画好；之后的地形重绘防抖，避免手机地址栏收起时反复跑 1.3 万个矩形
+      if(!drawnWidth || !drawnHeight) {
+        paint(width, height)
+        return
+      }
+      const changed = Math.abs(width - drawnWidth) / Math.max(1, drawnWidth) > .02
+        || Math.abs(height - drawnHeight) / Math.max(1, drawnHeight) > .02
+      if(!changed) return
+      clearTimeout(repaint)
+      // 防抖窗口内保留旧贴图，shader 按 uv 采样只会轻微拉伸，肉眼无感
+      repaint = setTimeout(() => paint(width, height), 200)
     },
-    dispose() { quad.dispose(); sky.material.dispose(); terrain.material.dispose(); texture.dispose() },
+    dispose() {
+      clearTimeout(repaint)
+      quad.dispose(); sky.material.dispose(); terrain.material.dispose(); texture.dispose()
+    },
   }
 }
 
@@ -211,7 +230,7 @@ function drawTerrain(canvas, width, height, lite) {
     ctx.bezierCurveTo(w*.6,y+h*.04,w*.3,y+h*.012,-20,y+h*.026)
     ctx.fill()
   }
-  for(let i=0;i<(lite?3200:13500);i++) {
+  for(let i=0;i<(lite?2600:narrow?7000:13500);i++) {
     const x=rng()*w, y=h*(horizon+.05+rng()*(.95-horizon))
     const depth=(y/h-horizon)*3
     ctx.fillStyle=rng()<.5?'rgba(161,199,212,.10)':'rgba(0,13,29,.15)'

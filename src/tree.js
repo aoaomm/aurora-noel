@@ -177,23 +177,41 @@ export function makePoints(rows, garland=false) {
   return points
 }
 
+// 色档与亮度系数单独留一份：换色时只重写 color 属性，不必重建几何
+const particleTints=config=>[config.primary,config.accent,'#fff2d5','#a6defb'].map(color)
+
 function particleRows(count, config) {
   const rng=random(4618)
   const burstRng=random(28749)
-  const tints=[config.primary,config.accent,'#fff2d5','#a6defb'].map(color)
+  const tints=particleTints(config)
   return Array.from({length:count},()=>{
     const t=Math.pow(rng(),1.36)*.99
     const angle=rng()*TAU, r=widthAt(t)*(.55+rng()*.49)
     const y=startY+height*t+(rng()-.5)*.43
     const x=Math.cos(angle)*r,z=Math.sin(angle)*r
     const p=rng(), bright=rng()
-    const tint=tints[p<.62?0:p<.80?1:p<.92?2:3].clone().multiplyScalar(.14+bright*.58)
+    const tier=p<.62?0:p<.80?1:p<.92?2:3
+    const tint=tints[tier].clone().multiplyScalar(.14+bright*.58)
     const target=burstTarget(burstRng)
     return {
       position:[x,y,z],drift:[target.x-x,target.y-y,target.z-z],
       color:tint.toArray(), seed:rng(), size:.72+bright*bright*(bright>.978?11.4:4.5),kind:bright>.989?.62:0,
+      tier, bright,
     }
   })
+}
+
+const recolorScratch=new T.Color()
+// 只改顶点色：一次 pointermove 省掉 6000×13 个 float 的几何重建与显存重传
+function recolorPoints(points, rows, config) {
+  const tints=particleTints(config)
+  const attribute=points.geometry.getAttribute('color')
+  for(let i=0;i<rows.length;i++) {
+    const row=rows[i]
+    recolorScratch.copy(tints[row.tier]).multiplyScalar(.14+row.bright*.58)
+    attribute.setXYZ(i,recolorScratch.r,recolorScratch.g,recolorScratch.b)
+  }
+  attribute.needsUpdate=true
 }
 
 function curveLine(curve, radius, material, segments=96, sides=5) {
@@ -418,12 +436,16 @@ export function makeTree(lite, config) {
   const bulbs=garland(lite), topper=star(), jewelry=decorations(lite)
   body.add(bulbs.group,topper.group,jewelry.baubles,jewelry.boxes)
   tree.add(body)
-  let particles, previous
+  let particles, rows, previous
   function update(settings) {
-    if(!previous || ['particles','primary','accent'].some(key=>previous[key]!==settings[key])) {
+    // 只有数量变化才重建几何；单纯换色走 recolorPoints，避免拖色盘时每帧重传 6000 粒子
+    if(!particles || !previous || previous.particles!==settings.particles) {
       if(particles) {tree.remove(particles);particles.geometry.dispose();particles.material.dispose()}
-      particles=makePoints(particleRows(settings.particles,settings))
+      rows=particleRows(settings.particles,settings)
+      particles=makePoints(rows)
       tree.add(particles)
+    } else if(previous.primary!==settings.primary || previous.accent!==settings.accent) {
+      recolorPoints(particles,rows,settings)
     }
     if(!previous || ['boxes','bells','box1','box2','bellColor'].some(key=>previous[key]!==settings[key])) jewelry.update(settings)
     previous={...settings}
