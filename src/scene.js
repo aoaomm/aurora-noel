@@ -110,7 +110,7 @@ function snowfall(lite) {
 }
 
 export function createWorld(element, options) {
-  const { lite, config, hand, audio, onStatus }=options
+  const { lite, config, hand, audio, onStatus, onDegraded }=options
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer=new T.WebGLRenderer({alpha:false,antialias:lite,powerPreference:'high-performance', preserveDrawingBuffer:false})
   renderer.autoClear=false
@@ -163,7 +163,7 @@ export function createWorld(element, options) {
     composer.addPass(bloom)
     composer.addPass(output)
   }
-  let mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstWidth=1, status='', disposed=false
+  let mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstWidth=1, status='', disposed=false, degraded=false
   const mouse={x:0,y:0,active:false,pinch:false}
   let activePointer=null
   const surface=renderer.domElement
@@ -203,7 +203,7 @@ export function createWorld(element, options) {
     if(!w||!h)return
     const mobile=w<760, ratio=w/h
     burstWidth=T.MathUtils.clamp(ratio*.81,.43,1)
-    pixels=Math.min(lite?1:1.45,window.devicePixelRatio||1)
+    pixels=degraded?1:Math.min(lite?1:1.45,window.devicePixelRatio||1)
     renderer.setPixelRatio(pixels)
     renderer.setSize(w,h,false)
     if(composer){composer.setPixelRatio(pixels);composer.setSize(w,h)}
@@ -223,11 +223,34 @@ export function createWorld(element, options) {
   observer.observe(element)
   resize()
 
+  // 真机兜底：进站三秒内持续掉帧就降一档（DPR→1、关辉光），只降一次不回弹
+  let probeFrames=0, probeElapsed=0, probed=Boolean(lite)
+  function degrade() {
+    if(degraded||lite)return
+    degraded=true
+    pixels=1
+    renderer.setPixelRatio(1)
+    const w=element.clientWidth,h=element.clientHeight
+    renderer.setSize(w,h,false)
+    if(composer){composer.setPixelRatio(1);composer.setSize(w,h)}
+    if(bloom)bloom.enabled=false
+    onDegraded?.()
+  }
+
   function tick(now) {
     if(disposed)return
     frameId=requestAnimationFrame(tick)
     const dt=prev===null?1/60:Math.min(.14,Math.max(0,(now-prev)/1000))
     prev=now
+    if(!probed) {
+      probeFrames++
+      // 跳过前 30 帧：着色器编译与首帧上传的尖峰不算进均值
+      if(probeFrames>30)probeElapsed+=dt
+      if(probeFrames>=120) {
+        probed=true
+        if(probeElapsed/90>.026)degrade()
+      }
+    }
     if(!reduce)time+=dt
     controls.update()
     const current=hand.current
@@ -257,6 +280,7 @@ export function createWorld(element, options) {
     config: tree.update,
     photos: gallery.update,
     setMode(next){ mode=next },
+    degrade,
     dispose(){
       disposed=true
       cancelAnimationFrame(frameId)

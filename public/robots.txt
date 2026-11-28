@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+# 祝福分享页带有收件人姓名与祝福语，不收录
+Disallow: /*?gift=

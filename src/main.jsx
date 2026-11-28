@@ -12,7 +12,8 @@ import { Intro } from './intro'
 import { createShareLink, loadGift, loadGiftAudio } from './share'
 import './styles.css'
 
-const lite=new URLSearchParams(location.search).has('lite')
+const params=new URLSearchParams(location.search)
+const lite=params.has('lite') || (navigator.deviceMemory||8)<=2
 const initialSettings={
   particles:lite?1500:6000,boxes:lite?80:220,bells:lite?80:220,
   primary:'#ffd98a',accent:'#ff5964',box1:'#a02a41',box2:'#2d7561',bellColor:'#f2c14e',
@@ -21,6 +22,31 @@ const emptyHand={x:.5,y:.5,present:false,gesture:'idle'}
 const storageKeys={name:'aurora-noel:name',message:'aurora-noel:message',removed:'ct_removed_defaults'}
 let sceneModule
 const loadScene=()=>sceneModule??=import('./scene')
+
+const THUMB_MAX=1024
+// 3D 相框只有 1.16 单位宽，1024 长边足够；原图留在相册面板与分享里，避免大图把显存吃穿
+async function makeThumbnail(file) {
+  const url=URL.createObjectURL(file)
+  try {
+    const image=new Image()
+    image.src=url
+    await image.decode()
+    const width=image.naturalWidth||image.width, height=image.naturalHeight||image.height
+    const ratio=Math.min(1,THUMB_MAX/Math.max(width,height))
+    if(ratio>=1)return null
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.max(1,Math.round(width*ratio))
+    canvas.height=Math.max(1,Math.round(height*ratio))
+    const context=canvas.getContext('2d')
+    context.imageSmoothingQuality='high'
+    context.drawImage(image,0,0,canvas.width,canvas.height)
+    return await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.86))
+  } catch {
+    return null
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
 
 function Countdown() {
   const [now,setNow]=useState(()=>new Date())
@@ -250,6 +276,7 @@ function App() {
   const [tracking,setTracking]=useState(false)
   const [cameraStatus,setCameraStatus]=useState('off')
   const [status,setStatus]=useState('idle')
+  const [auto,setAuto]=useState(false)
   const [error,setError]=useState(false)
   const [defaults]=useState(defaultPhotos)
   const [removed,setRemoved]=useState(()=>localRead(storageKeys.removed,[]))
@@ -271,18 +298,29 @@ function App() {
 
   useEffect(()=>{
     let cancelled=false
-    photoStorage('getAll').then(items=>{
-      if(cancelled)return
-      setUploads(items.map(item=>{
+    const urls=photoUrls.current
+    ;(async()=>{
+      let items=[]
+      try{ items=await photoStorage('getAll') }catch{ return }
+      const hydrated=await Promise.all(items.map(async item=>{
         const url=URL.createObjectURL(item.blob)
-        photoUrls.current.add(url)
-        return {...item,url}
+        urls.add(url)
+        // 老数据没有缩略图，就地补一张并写回，之后不再重复生成
+        let thumb=item.thumb
+        if(!thumb) {
+          thumb=await makeThumbnail(item.blob)
+          if(thumb) { try{ await photoStorage('put',{...item,thumb}) }catch{} }
+        }
+        const texture=thumb?URL.createObjectURL(thumb):null
+        if(texture)urls.add(texture)
+        return {...item,thumb,url,texture}
       }))
-    }).catch(()=>{})
+      if(!cancelled)setUploads(hydrated)
+    })()
     return ()=>{
       cancelled=true
-      for(const url of photoUrls.current)URL.revokeObjectURL(url)
-      photoUrls.current.clear()
+      for(const url of urls)URL.revokeObjectURL(url)
+      urls.clear()
     }
   },[])
 
@@ -292,7 +330,11 @@ function App() {
     loadScene().then(({createWorld})=>{
       if(cancelled)return
       const latest=sceneSettings.current
-      world.current=createWorld(view.current,{lite,config:latest.settings,hand,audio,onStatus:setStatus})
+      world.current=createWorld(view.current,{lite,config:latest.settings,hand,audio,onStatus:setStatus,onDegraded:()=>{
+        setAuto(true)
+        setSettings(current=>current.particles<=2500?current:{...current,
+          particles:2500,boxes:Math.min(current.boxes,120),bells:Math.min(current.bells,120)})
+      }})
       world.current.photos(latest.photos)
       world.current.setMode(latest.mode)
     }).catch(error=>{
@@ -349,11 +391,15 @@ function App() {
         URL.revokeObjectURL(preview)
         return null
       }
+      const thumb=await makeThumbnail(file)
       const record={id:crypto.randomUUID?.()??Date.now()+'-'+Math.random().toString(36).slice(2),name:file.name,blob:file}
+      if(thumb)record.thumb=thumb
       let persisted=true
       try{await photoStorage('put',record)}catch{persisted=false}
       photoUrls.current.add(preview)
-      return {...record,url:preview,persisted}
+      const texture=thumb?URL.createObjectURL(thumb):null
+      if(texture)photoUrls.current.add(texture)
+      return {...record,url:preview,texture,persisted}
     }))
     const pictures=results.filter(Boolean)
     setUploads(current=>[...current,...pictures])
@@ -373,8 +419,11 @@ function App() {
       catch{setNotice('照片未能删除，请重试。');return}
     }
     setUploads(current=>current.filter(photo=>photo.id!==item.id))
-    photoUrls.current.delete(item.url)
-    URL.revokeObjectURL(item.url)
+    for(const url of [item.url,item.texture]) {
+      if(!url)continue
+      photoUrls.current.delete(url)
+      URL.revokeObjectURL(url)
+    }
   }
   function saveBlessing(next) {
     const value=(next.name||'').trim().replace(/\s+/g,' ')
@@ -400,7 +449,7 @@ function App() {
         <div className="brand"><div className="brand-icon"><Snowflake size={23} strokeWidth={1.35}/></div><span>Aurora <em>Noël</em></span></div>
         <div className="header-actions">
           <div className="status" data-active={status!=='idle'} aria-live="polite">
-            <span className="status-dot"/><span>{mode==='tree'?'圣诞树':'星光漂浮'}</span><i/><span>{gestureLabel}</span>{lite&&<small>LITE</small>}
+            <span className="status-dot"/><span>{mode==='tree'?'圣诞树':'星光漂浮'}</span><i/><span>{gestureLabel}</span>{lite&&<small>LITE</small>}{auto&&<small>AUTO</small>}
           </div>
           <button type="button" className="icon-button music-toggle" data-sound-toggle aria-label={sound.playing?'暂停音乐':'播放音乐'}
             title={sound.playing?'暂停音乐':'播放音乐'} onClick={sound.toggle} aria-pressed={sound.playing}>
@@ -446,7 +495,12 @@ function App() {
         <button className="help-button" onClick={()=>setPanel('help')}><CircleHelp size={17}/><span>操作指南</span></button>
       </footer>
       {tracking&&<HandController currentHand={hand} onStatus={setCameraStatus}/>}
-      {error&&<div className="world-error" role="alert"><Aperture size={21}/> 当前设备无法打开 3D 场景。请检查浏览器的 WebGL 支持。<a href="?lite">试用轻量模式</a></div>}
+      {error&&<div className="world-error" role="alert">
+        <img src={import.meta.env.BASE_URL+'og.jpg'} alt="极光和雪山下的圣诞树"/>
+        <span><Aperture size={16}/> 当前设备无法打开 3D 场景</span>
+        <p>浏览器没有可用的 WebGL。换用较新的 Chrome / Safari，或试试轻量模式。</p>
+        <a href="?lite">试用轻量模式</a>
+      </div>}
       {panel&&<Panel key={panel} kind={panel} close={()=>setPanel(null)}>
         {panel==='settings'&&<Settings settings={settings} setSettings={setSettings} mode={mode} setMode={setMode} sound={sound}/>}
         {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} notice={notice} readOnly={giftActive}/>}

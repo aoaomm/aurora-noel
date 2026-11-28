@@ -159,7 +159,8 @@ export function makeGallery(reduce, renderer) {
       root.add(group)
       const card = {...frame, group, home, index, angle, id: item.id, flipTime: 1}
       cards.set(item.id, card)
-      loader.load(item.url, texture => {
+      // 3D 只用缩略图：原图（可能 12MP）直接贴会吃掉几十 MB 显存
+      loader.load(item.texture || item.url, texture => {
         if (cards.get(item.id) !== card) {
           texture.dispose()
           return
