@@ -93,7 +93,13 @@ export async function createShareLink({ name, message, removed, photos, audioFil
     onAudioProgress?.('')
   }
 
-  return { id: result.id, hasAudio, url: `${location.origin}${location.pathname}?gift=${result.id}` }
+  // 保留页面原有的查询参数（有些托管平台靠 ?sharecode= 之类放行访问），
+  // 但把只影响本机的 gift / lite 剔掉：收礼人该看到完整版
+  const params = new URLSearchParams(location.search)
+  params.delete('gift')
+  params.delete('lite')
+  params.set('gift', result.id)
+  return { id: result.id, hasAudio, url: `${location.origin}${location.pathname}?${params}` }
 }
 
 async function fetchWithRetry(url, attempts = 3) {
