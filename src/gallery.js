@@ -104,7 +104,8 @@ function metalFrame(envMap, brushed) {
     make() {
       const pivot = new T.Group()
       const box = new T.Mesh(plate, backing)
-      const art = new T.Mesh(artPlane, new T.MeshBasicMaterial({ color: '#b5ac95', toneMapped: false, fog: false }))
+      // 未加载时是一块深色空板，不是米白卡片——浅色占位在夜景里像一张白纸贴上去
+      const art = new T.Mesh(artPlane, new T.MeshBasicMaterial({ color: '#1d232b', toneMapped: false, fog: false }))
       art.position.z = .053
       pivot.add(new T.Mesh(rail, gold), new T.Mesh(lip, polished), box, new T.LineSegments(seal, engraving), art)
       return { pivot, box, art }
@@ -134,6 +135,9 @@ export function makeGallery(reduce, renderer) {
   let lastHitAt = 0
   let holdClock = 0
   let nextPosition = 0
+  // 窄屏水平视角小，半径照桌面给会把两端的相框切掉半张
+  let radiusScale = 1
+  const ringRadius = index => (8 + Math.floor(index / 8) % 3 * .47) * radiusScale
 
   function update(items) {
     const current = new Set(items.map(item => item.id))
@@ -148,7 +152,7 @@ export function makeGallery(reduce, renderer) {
       if (cards.has(item.id)) continue
       const index = nextPosition++
       const angle = index * 2.399963 + .53
-      const radius = 8 + Math.floor(index / 8) % 3 * .47
+      const radius = ringRadius(index)
       const home = new T.Vector3(Math.sin(angle) * radius, -3.67 + (index * 7 % 9) * .60, Math.cos(angle) * radius)
       const group = new T.Group()
       group.position.copy(home)
@@ -282,6 +286,17 @@ export function makeGallery(reduce, renderer) {
 
   return {
     root, update, frame, tap,
+    // 窄屏水平视角只有桌面的一半，同半径会把两侧相框切掉半张，稍微收一圈
+    resize(narrow) {
+      const next = narrow ? .9 : 1
+      if (next === radiusScale) return
+      radiusScale = next
+      for (const card of cards.values()) {
+        const radius = ringRadius(card.index)
+        card.home.x = Math.sin(card.angle) * radius
+        card.home.z = Math.cos(card.angle) * radius
+      }
+    },
     dispose() {
       update([])
       frameModel.dispose()

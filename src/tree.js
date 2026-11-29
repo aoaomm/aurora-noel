@@ -235,7 +235,7 @@ function garland(lite) {
   const gold=new T.MeshStandardMaterial({color:'#f3ad56',metalness:.64,roughness:.31,emissive:'#ffad48',emissiveIntensity:.79})
   const champagne=new T.MeshStandardMaterial({color:'#dbad72',metalness:.67,roughness:.34,emissive:'#ffd89e',emissiveIntensity:.40})
   const segments=lite?490:720
-  group.add(curveLine(curve,.019,gold,segments,5),curveLine(secondary,.012,champagne,segments,5))
+  group.add(curveLine(curve,.015,gold,segments,5),curveLine(secondary,.0095,champagne,segments,5))
   const bulbs=[]
   const colors=['#ffc774','#ffdf9e','#fff0c6','#ff9295','#83ead7'].map(color)
   const count=lite?218:326
@@ -258,7 +258,7 @@ function star() {
   group.position.y=startY+height+.57
   const geom=new T.BufferGeometry()
   const vertices=[], colors=[]
-  const rim=color('#ffb453').multiplyScalar(1.52), highlight=color('#fff0bf').multiplyScalar(2.8)
+  const rim=color('#ffb453').multiplyScalar(1.22), highlight=color('#fff4d6').multiplyScalar(1.78)
   const center=[0,0,.29], back=[0,0,-.29]
   const tips=Array.from({length:10},(_,i)=>{
     const a=Math.PI/2+i*TAU/10, r=i%2?.425:.985
@@ -274,11 +274,13 @@ function star() {
   geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geom.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geom.computeVertexNormals()
-  const material=new T.MeshStandardMaterial({color:'#ffd48c',vertexColors:true,emissive:'#ff9d47',emissiveIntensity:.87,
+  const material=new T.MeshStandardMaterial({color:'#ffd48c',vertexColors:true,emissive:'#ff9d47',emissiveIntensity:.72,
     metalness:.45,roughness:.24,side:T.DoubleSide})
   const mesh=new T.Mesh(geom,material)
-  const glow=makePoints([{position:[0,0,.05],drift:[0,0,0],color:color('#ffc77d').multiplyScalar(.86).toArray(),seed:.4,size:104,kind:.74}])
-  const lamp=new T.PointLight('#ffc179',13,12,2)
+  // 星芒：核心收窄成一点白热，四道十字耀斑由 kind 拉满给出；
+  // 用橙色大圆点当光晕会在地面上糊出一块脏褐色，所以色相往白里提、尺寸收小
+  const glow=makePoints([{position:[0,0,.05],drift:[0,0,0],color:color('#fff4dd').multiplyScalar(.84).toArray(),seed:.4,size:86,kind:1}])
+  const lamp=new T.PointLight('#ffc179',9,12,2)
   group.add(mesh,glow,lamp)
   return { group,mesh,glow,lamp }
 }
@@ -345,6 +347,22 @@ function animateOrnaments(parts, motion) {
   }
 }
 
+// 礼盒底下的一团接触阴影：没有它，盒子看着像贴在雪面上的贴纸
+function shadeTexture() {
+  const size=128, canvas=document.createElement('canvas')
+  canvas.width=canvas.height=size
+  const ctx=canvas.getContext('2d')
+  const gradient=ctx.createRadialGradient(64,64,1,64,64,63)
+  gradient.addColorStop(0,'rgba(2,10,20,.5)')
+  gradient.addColorStop(.44,'rgba(2,10,20,.25)')
+  gradient.addColorStop(1,'rgba(2,10,20,0)')
+  ctx.fillStyle=gradient
+  ctx.fillRect(0,0,size,size)
+  const texture=new T.CanvasTexture(canvas)
+  texture.colorSpace=T.SRGBColorSpace
+  return texture
+}
+
 function decorations(lite) {
   const rng=random(69917)
   const burstRng=random(86147)
@@ -360,6 +378,9 @@ function decorations(lite) {
   const ribbonA=seedInstances(new T.BoxGeometry(1,1,1),ribbon,600)
   const ribbonB=seedInstances(new T.BoxGeometry(1,1,1),ribbon,600)
   const knots=seedInstances(new T.TorusGeometry(.26,.085,6,10),ribbon,1200)
+  const shade=new T.MeshBasicMaterial({map:shadeTexture(),transparent:true,depthWrite:false,toneMapped:false})
+  const shadows=seedInstances(new T.PlaneGeometry(1,1),shade,600)
+  shadows.renderOrder=-3.8
   const ballRows=[], boxRows=[], ballMotion=[], boxMotion=[]
   for(let i=0;i<600;i++) {
     const k=.112+Math.pow(rng(),1.14)*.79, a=rng()*TAU
@@ -372,12 +393,14 @@ function decorations(lite) {
     ballMotion.push(ornamentMotion(new T.Vector3(x,y,z),burstRng,.53))
     const crowd=i%9
     const angle=crowd*TAU/9+(rng()-.5)*(.45+(i%4)*.045)
-    const dist=3.4+Math.pow(rng(),.73)*(2.75+(crowd%3)*.49)
+    // 收进树根附近：摊到画面边缘会显得满地杂物
+    const dist=3.15+Math.pow(rng(),.86)*(1.85+(crowd%3)*.44)
     const bx=Math.cos(angle)*dist, bz=Math.sin(angle)*dist
-    const size=i<26?.45+rng()*.72:.12+rng()*.36
+    const size=i<24?.42+rng()*.52:.10+rng()*.24
     const tall=size*(.47+rng()*.62), by=startY-.41+tall*.5+(i%27===0 && i>12?.29:0)
     const rot=rng()*TAU
     place(packageWrap,i,bx,by,bz,size,tall,size,0,rot)
+    place(shadows,i,bx,startY-.413,bz,size*2.7,size*2.7,1,-Math.PI*.5,0,0)
     place(ribbonA,i,bx,by,bz,size*.17,tall*1.017,size*1.014,0,rot)
     place(ribbonB,i,bx,by,bz,size*1.014,tall*1.019,size*.14,0,rot)
     for(let n=0;n<2;n++){
@@ -411,9 +434,10 @@ function decorations(lite) {
     bands.count=config.bells
     packageWrap.count=ribbonA.count=ribbonB.count=config.boxes
     knots.count=config.boxes*2
+    shadows.count=config.boxes
     for(const mesh of [balls,packageWrap,ribbonA,ribbonB,knots]) if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
-  return { boxes, baubles, update, frame(spread,width) {
+  return { boxes, baubles, shadows, update, frame(spread,width) {
     animateBalls(balls.count,spread,width)
     animateBoxes(packageWrap.count,spread,width)
   } }
@@ -423,7 +447,8 @@ export function makeTree(lite, config) {
   const tree=new T.Group(), body=new T.Group()
   const branch=needleGeometry(lite)
   const needleMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.88,side:T.DoubleSide,envMapIntensity:.72})
-  const wood=new T.MeshStandardMaterial({color:'#433327',roughness:.93})
+  // 树干别用暖棕：在雪地里那块棕方块会读成一个纸箱
+  const wood=new T.MeshStandardMaterial({color:'#2e231b',roughness:.97})
   const branchWood=wood.clone()
   const dissolve={value:0}
   dissolveDuringBurst(needleMaterial,dissolve)
@@ -435,7 +460,8 @@ export function makeTree(lite, config) {
   body.add(trunk,foliage)
   const bulbs=garland(lite), topper=star(), jewelry=decorations(lite)
   body.add(bulbs.group,topper.group,jewelry.baubles,jewelry.boxes)
-  tree.add(body)
+  // 接触阴影挂在根节点：它不该跟着 body 一起缩放/上浮
+  tree.add(body,jewelry.shadows)
   let particles, rows, previous
   function update(settings) {
     // 只有数量变化才重建几何；单纯换色走 recolorPoints，避免拖色盘时每帧重传 6000 粒子
@@ -456,6 +482,7 @@ export function makeTree(lite, config) {
     frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce}) {
       if(!reduce && floating<.05) tree.rotation.y+=dt*.12
       body.visible=floating<.98
+      jewelry.shadows.visible=body.visible && spread<.02
       const size=Math.max(.001,1-floating)
       body.scale.setScalar(size)
       body.position.y=(1-size)*-.45

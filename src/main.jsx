@@ -16,7 +16,7 @@ const params=new URLSearchParams(location.search)
 const lite=params.has('lite') || (navigator.deviceMemory||8)<=2
 const initialSettings={
   particles:lite?1500:6000,boxes:lite?80:220,bells:lite?80:220,
-  primary:'#ffd98a',accent:'#ff5964',box1:'#a02a41',box2:'#2d7561',bellColor:'#f2c14e',
+  primary:'#ffd98a',accent:'#ff5964',box1:'#8e2438',box2:'#245f4e',bellColor:'#f2c14e',
 }
 const emptyHand={x:.5,y:.5,present:false,gesture:'idle'}
 const storageKeys={name:'aurora-noel:name',message:'aurora-noel:message',removed:'ct_removed_defaults'}

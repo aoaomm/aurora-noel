@@ -35,18 +35,24 @@ function ground() {
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=256
   const ctx=canvas.getContext('2d')
+  // 雪地接暖光：中调一旦掉到棕褐色，整片地就读成泥地/沙地。
+  // 所以整条渐变只走「暖白 → 中性灰 → 冷蓝」，暖色靠色相不靠饱和度。
   const gradient=ctx.createRadialGradient(128,128,10,128,128,128)
-  gradient.addColorStop(0,'rgba(255,172,85,.49)')
-  gradient.addColorStop(.22,'rgba(219,140,75,.36)')
-  gradient.addColorStop(.49,'rgba(144,103,78,.28)')
-  gradient.addColorStop(.73,'rgba(114,103,92,.1)')
+  gradient.addColorStop(0,'rgba(255,233,198,.30)')
+  gradient.addColorStop(.20,'rgba(249,208,161,.235)')
+  gradient.addColorStop(.44,'rgba(216,181,155,.135)')
+  gradient.addColorStop(.68,'rgba(170,172,180,.062)')
+  gradient.addColorStop(.88,'rgba(132,152,174,.018)')
   gradient.addColorStop(1,'rgba(20,20,20,0)')
   ctx.fillStyle=gradient
   ctx.fillRect(0,0,256,256)
   const rng=random(1818)
   for(let i=0;i<4300;i++){
     const a=rng()*TAU,r=Math.sqrt(rng())*124,s=.2+rng()*1.75
-    ctx.fillStyle=i%5?'rgba(255,224,163,'+((1-r/124)*.29)+')':'rgba(10,25,46,'+((1-r/124)*.24)+')'
+    // 颗粒强度别跟着半径掉：光池边缘会因此从"有纹理的雪"突变成"一块光板"，像铺了张地毯
+    const grain=.5+.5*(1-r/124)
+    // 雪面颗粒是冰晶的冷白反光，只留 1/7 的暖点当灯光碎屑，否则颗粒读成沙砾
+    ctx.fillStyle=i%7?'rgba(226,241,255,'+(grain*.19)+')':'rgba(255,216,166,'+(grain*.075)+')'
     ctx.fillRect(128+Math.cos(a)*r,128+Math.sin(a)*r,s,s*.83)
   }
   const map=new T.CanvasTexture(canvas)
@@ -56,7 +62,7 @@ function ground() {
   glow.position.y=startY-.42
   glow.renderOrder=-4
   group.add(glow)
-  const ringMaterial=new T.MeshBasicMaterial({color:'#ebb278',transparent:true,opacity:.22,depthWrite:false,toneMapped:false,side:T.DoubleSide})
+  const ringMaterial=new T.MeshBasicMaterial({color:'#ebb278',transparent:true,opacity:.13,depthWrite:false,toneMapped:false,side:T.DoubleSide})
   const ring=new T.Mesh(new T.RingGeometry(6.51,6.55,128),ringMaterial)
   ring.rotation.x=-Math.PI/2
   ring.position.y=startY-.405
@@ -210,12 +216,14 @@ export function createWorld(element, options) {
     sky.resize(w,h)
     camera.aspect=ratio
     scene.fog.near=mobile?45:37
+    gallery.resize(mobile)
     if(!initialPosition) {
-      camera.position.set(0,3.45,mobile?Math.min(44,Math.max(40,19.7/ratio)):29.5)
+      // 窄屏别退太远：树只占一半画高，下面会空出一大片死地
+      camera.position.set(0,3.45,mobile?Math.min(38,Math.max(33,18.2/ratio)):29.5)
       camera.lookAt(controls.target)
       initialPosition=true
     }
-    camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?h*.095:-h*.005,w,h)
+    camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?h*.032:-h*.005,w,h)
     camera.updateProjectionMatrix()
     controls.update()
   }
@@ -273,7 +281,7 @@ export function createWorld(element, options) {
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
-    field.ringMaterial.opacity=.18+Math.sin(time*.8)*.045
+    field.ringMaterial.opacity=.10+Math.sin(time*.8)*.035
     const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y)
     const next=burst?'burst':hovered?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=burst?'grabbing':hovered?'pointer':'grab'}

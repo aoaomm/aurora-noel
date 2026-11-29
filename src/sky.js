@@ -28,12 +28,15 @@ const skyFragment = `
       +.065*sin(x*5.5+id*2.4-time*.075)+.036*sin(x*10.8+id*.8+time*.09);
     float height=p.y-arc;
     float folds=x+.038*sin(10.*x+time*.15+id*2.)+.018*sin(p.y*5.+x*14.);
-    float ribs=pow(.15+.85*noise(vec2(folds*75.,id*5.3)),1.6);
+    // 两层尺度混合的褶皱：单一高频噪声会把极光切成等宽的竖条（像条形码）
+    float coarse=noise(vec2(folds*26.,id*3.1));
+    float grainRib=noise(vec2(folds*83.,p.y*3.+id*5.3));
+    float ribs=pow(.18+.82*(coarse*.55+grainRib*.45),1.38);
     float fine=noise(vec2(folds*220.,p.y*8.+time*.09));
     float vein=sin(folds*63.+id*7.)*.5+.5;
     float band=exp(-abs(height)*56.);
-    float rays=smoothstep(-.035,.025,height)*exp(-max(height,0.)*7.5);
-    float envelope=smoothstep(-.83,-.47,x)*(1.-smoothstep(.55,1.16,x));
+    float rays=smoothstep(-.052,.038,height)*exp(-max(height,0.)*7.2);
+    float envelope=smoothstep(-.92,-.36,x)*(1.-smoothstep(.46,1.22,x));
     float variation=.28+.72*clouds(vec2(x*8.+id*9.,time*.14));
     vec3 teal=mix(vec3(.012,.45,.31),vec3(.075,.90,.61),pow(band,1.5));
     vec3 violet=vec3(.38,.095,.62);
@@ -60,8 +63,8 @@ const skyFragment = `
     c+=vec3(.58,.76,1.)*stars*smoothstep(.16,.48,uv.y);
     vec2 a=p;
     a.y+=.20*a.x+.035*sin(a.x*6.+time*.05);
-    vec3 lights=curtain(a,0.)*.67+curtain(a+vec2(.25,.16),1.)*.57;
-    if(lightweight<.5)lights+=curtain(a-vec2(.20,.002),2.)*.35;
+    vec3 lights=curtain(a,0.)*.72+curtain(a+vec2(.25,.16),1.)*.61;
+    if(lightweight<.5)lights+=curtain(a-vec2(.20,.002),2.)*.37;
     c+=lights*smoothstep(.28,.57,uv.y);
     vec2 moon=(uv-vec2(mix(.88,.82,mobile),.827))*vec2(aspect,1.);
     float moonR=length(moon);
@@ -70,9 +73,11 @@ const skyFragment = `
     float moonLight=.54+.28*clouds(moonSurface*8.)+.24*sqrt(max(0.,1.-length(moonSurface)));
     float crescent=smoothstep(.015,.023,length(moon-vec2(.008,.004)));
     c+=vec3(.73,.80,.82)*moonMask*moonLight*(.09+.91*crescent);
-    c+=vec3(.16,.22,.31)*exp(-moonR*31.)*.48;
+    c+=vec3(.15,.21,.30)*exp(-moonR*17.)*.58;
+    // 抖动必须放在 pow 之后：暗部被 gamma 压过，放线性空间会被一起压没，条带照样在
     float grain=hash(gl_FragCoord.xy+fract(time)*.001)-.5;
-    gl_FragColor=vec4(pow(max(c+grain*.013,0.),vec3(2.45)),1.);
+    vec3 col=pow(max(c,0.),vec3(2.45))+grain*.014;
+    gl_FragColor=vec4(max(col,0.),1.);
     #include <colorspace_fragment>
   }
 `
@@ -179,6 +184,14 @@ function drawTerrain(canvas, width, height, lite) {
       ctx.globalAlpha=1
     }
   }
+
+  // 空气透视：从地平线往上压一层雾，把远山的多边形硬边和过亮雪面吃掉
+  const haze=ctx.createLinearGradient(0,h*(horizon-.205),0,h*(horizon+.03))
+  haze.addColorStop(0,'rgba(16,37,52,0)')
+  haze.addColorStop(.58,'rgba(18,41,56,.30)')
+  haze.addColorStop(1,'rgba(21,45,60,.60)')
+  ctx.fillStyle=haze
+  ctx.fillRect(0,h*(horizon-.205),w,h*.235)
 
   function pine(x,y,height,color,widthFactor) {
     const half=height*widthFactor
