@@ -25,7 +25,7 @@ button svg{flex:none}
 .world canvas{display:block;touch-action:none;cursor:grab}
 /* 雪地改成洁白之后，这层压暗必须跟着退：原来的 .56 底暗会把白雪压成水泥灰。
    左边那条保持不变，标题还要靠它压住极光。 */
-.scene-shade{pointer-events:none;background:linear-gradient(90deg,rgba(4,13,23,.70),rgba(4,13,23,.40) 23%,transparent 47%),linear-gradient(0deg,rgba(8,26,42,.26),transparent 18%,transparent 90%,rgba(8,26,42,.20))}
+.scene-shade{pointer-events:none;background:linear-gradient(90deg,rgba(4,13,23,.70),rgba(4,13,23,.40) 23%,transparent 47%),linear-gradient(0deg,rgba(8,26,42,.18),transparent 16%,transparent 91%,rgba(8,26,42,.16))}
 .app[data-lite=false] .scene-shade::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 56% 48%,transparent 52%,#030b1624 100%)}
 .topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:max(23px,env(safe-area-inset-top)) max(34px,env(safe-area-inset-right)) 0 max(35px,env(safe-area-inset-left));pointer-events:none}
 .brand{display:flex;align-items:center;gap:12px;color:#f9e9cc}
@@ -67,7 +67,7 @@ button svg{flex:none}
 .dock button[data-camera=error]{border-color:#dc947183;color:#ffd0a7}
 .footer{position:absolute;z-index:2;bottom:max(21px,env(safe-area-inset-bottom));left:max(35px,env(safe-area-inset-left));right:max(34px,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 .quick-hints,.quick-hints>span,.help-button{display:flex;align-items:center}
-.quick-hints{gap:12px;color:#b9cbce;font-size:11px;letter-spacing:.08em}
+.quick-hints{gap:12px;color:#c6d6da;text-shadow:0 1px 4px rgba(4,14,22,.55);font-size:11px;letter-spacing:.08em}
 .quick-hints>span{gap:6px}
 .quick-hints svg,.help-button svg{color:#eacb99}
 .touch-text{display:none}

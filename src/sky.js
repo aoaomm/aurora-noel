@@ -294,7 +294,7 @@ function drawTerrain(canvas, width, height, lite) {
   // 底部只压一层淡的冷影：既要保住左下角提示文字的可读性，又不能把白雪压回灰
   const vignette=ctx.createLinearGradient(0,h*.84,0,h)
   vignette.addColorStop(0,'rgba(10,26,40,0)')
-  vignette.addColorStop(1,'rgba(10,26,40,.20)')
+  vignette.addColorStop(1,'rgba(10,26,40,.10)')
   ctx.fillStyle=vignette
   ctx.fillRect(0,h*.78,w,h*.22)
 }
