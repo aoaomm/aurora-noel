@@ -73,6 +73,16 @@ export function useSound(level) {
     setFailed(false)
     play(true)
   }
+  // 已知好友分享里带音乐：先把默认曲停掉并撤下自动播放意图，
+  // 否则收礼人会先听到平台默认曲、几秒后才被切成对方选的歌
+  function expectSource() {
+    revision.current++
+    requested.current=false
+    element.current?.pause()
+    setPlaying(false)
+    setBlocked(false)
+    setTitle('正在载入 TA 选的音乐…')
+  }
 
   useEffect(()=>{
     const audio=element.current
@@ -115,5 +125,5 @@ export function useSound(level) {
     }
   },[level])
 
-  return {element,playing,blocked,title,failed,file,upload,unlock,setSource,toggle:()=>playing?pause():play(true)}
+  return {element,playing,blocked,title,failed,file,upload,unlock,setSource,expectSource,toggle:()=>playing?pause():play(true)}
 }

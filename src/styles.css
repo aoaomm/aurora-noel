@@ -221,3 +221,13 @@ button svg{flex:none}
 .world-error>span{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
 .world-error p{margin:0;color:#b7c5c1;font-size:12px;line-height:1.55}
 .world-error a{justify-self:start;font-size:12px}
+.gift-badge.is-action{cursor:pointer;border:1px solid #f0c99588;background:#17262ee6;font:inherit;font-size:11px}
+.gift-badge.is-action:hover{background:#2a3b40;border-color:#fcd69eca}
+.tile-open{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:zoom-in;color:inherit}
+.lightbox{position:fixed;inset:0;z-index:60;display:grid;place-items:center;align-content:center;gap:14px;
+  padding:max(22px,env(safe-area-inset-top)) 18px max(22px,env(safe-area-inset-bottom));
+  background:#040d16f2;backdrop-filter:blur(7px);cursor:zoom-out}
+.lightbox img{max-width:min(94vw,900px);max-height:74vh;object-fit:contain;border-radius:6px;box-shadow:0 24px 70px #000000b0}
+.lightbox p{margin:0;font-size:12px;letter-spacing:.05em;color:#c1d3d2}
+.lightbox-close{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;width:38px;height:38px;
+  display:grid;place-items:center;border:1px solid #ffffff40;border-radius:50%;background:#091721cc;color:#fff0d7;cursor:pointer}

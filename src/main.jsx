@@ -9,7 +9,7 @@ import { dateCountdown, defaultPhotos, localRead, localWrite, photoStorage } fro
 import { defaultTrack, useSound } from './sound'
 import { HandController } from './hand'
 import { Intro } from './intro'
-import { createShareLink, loadGift, loadGiftAudio } from './share'
+import { MAX_AUDIO_BYTES, MAX_AUDIO_LABEL, createShareLink, loadGift, loadGiftAudio } from './share'
 import './styles.css'
 
 const params=new URLSearchParams(location.search)
@@ -24,6 +24,26 @@ let sceneModule
 const loadScene=()=>sceneModule??=import('./scene')
 
 const THUMB_MAX=1024
+// 好友分享的照片是 data URL，进 3D 前同样缩一张，避免手机上一次性吃掉几十 MB 显存
+async function dataUrlThumbnail(data,max=THUMB_MAX) {
+  try {
+    const image=new Image()
+    image.src=data
+    await image.decode()
+    const width=image.naturalWidth||image.width, height=image.naturalHeight||image.height
+    const ratio=Math.min(1,max/Math.max(width,height))
+    if(ratio>=1)return null
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.max(1,Math.round(width*ratio))
+    canvas.height=Math.max(1,Math.round(height*ratio))
+    const context=canvas.getContext('2d')
+    context.imageSmoothingQuality='high'
+    context.drawImage(image,0,0,canvas.width,canvas.height)
+    return canvas.toDataURL('image/webp',.86)
+  } catch {
+    return null
+  }
+}
 // 3D 相框只有 1.16 单位宽，1024 长边足够；原图留在相册面板与分享里，避免大图把显存吃穿
 async function makeThumbnail(file) {
   const url=URL.createObjectURL(file)
@@ -186,7 +206,7 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
         network:'网络连接失败，请稍后重试。',
         'photo-too-large':'有照片体积过大，请换一张再试。',
         'too-large':'照片总大小超出限制，请减少照片数量。',
-        'audio-too-large':'音乐文件超过 5MB，无法同步。请换一首更小的文件。',
+        'audio-too-large':`音乐文件超过 ${MAX_AUDIO_LABEL}，无法同步。请换一首更小的文件。`,
         'audio-failed':'音乐上传失败，链接未生成，请重试。',
         failed:'生成失败，请稍后重试。',
       }
@@ -222,7 +242,7 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
     <section className="panel-section">
       <h3>分享给朋友</h3>
       <p className="share-hint">把祝福语和相册里的 {photos.length} 张照片打包成一个链接，朋友点开就能看到你的圣诞树。链接 30 天内有效。</p>
-      <p className="share-hint">{audioFile?`会同步当前音乐：${audioTitle}${audioFile.size>5*1024*1024?'（超过 5MB，无法同步）':''}`:'没有上传自定义音乐，朋友会听到默认曲目。'}</p>
+      <p className="share-hint">{audioFile?`会同步当前音乐：${audioTitle}${audioFile.size>MAX_AUDIO_BYTES?`（超过 ${MAX_AUDIO_LABEL}，无法同步）`:''}`:'没有上传自定义音乐，朋友会听到默认曲目。'}</p>
       <button type="button" className="primary share-generate" onClick={generate} disabled={busy}>
         {busy?<Loader2 className="share-spin" size={16}/>:<Share2 size={16}/>}{busy?'正在生成…':'生成分享链接'}
       </button>
@@ -242,18 +262,34 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
 }
 
 function Gallery({items,upload,remove,notice,readOnly}) {
-  return <div className="gallery-panel">
+  const [opened,setOpened]=useState(null)
+  useEffect(()=>{
+    if(!opened)return
+    const onKey=event=>{if(event.key==='Escape')setOpened(null)}
+    window.addEventListener('keydown',onKey)
+    return ()=>window.removeEventListener('keydown',onKey)
+  },[opened])
+  return <>
+  <div className="gallery-panel">
     <p>{readOnly?'这是好友分享的相册，照片不会保存到你的浏览器。':'添加照片后，相框会出现在树旁。照片仅保存在当前浏览器。'}</p>
     {!readOnly&&<FileButton accept="image/jpeg,image/png,image/webp" multiple onFiles={upload}><ImagePlus size={16}/> 上传照片</FileButton>}
     {notice&&<p className="notice" role="status">{notice}</p>}
     <div className="gallery-grid">
       {items.map(item=><figure className="gallery-tile" key={item.id}>
-        <img src={item.url} alt={item.name} loading="lazy"/>
+        <button type="button" className="tile-open" onClick={()=>setOpened(item)} aria-label={'放大查看 '+item.name}>
+          <img src={item.url} alt={item.name} loading="lazy"/>
+        </button>
         {!readOnly&&<button type="button" className="remove-photo" aria-label={'删除 '+item.name} onClick={()=>remove(item)}><Trash2 size={15}/></button>}
       </figure>)}
     </div>
     {!items.length&&<p className="gallery-empty">相册里还没有照片。</p>}
   </div>
+  {opened&&<div className="lightbox" role="dialog" aria-modal="true" aria-label={'照片：'+opened.name} onClick={()=>setOpened(null)}>
+    <img src={opened.url} alt={opened.name}/>
+    <button type="button" className="lightbox-close" aria-label="关闭" onClick={()=>setOpened(null)}><X size={18}/></button>
+    <p>{opened.name}</p>
+  </div>}
+  </>
 }
 
 function Help() {
@@ -284,6 +320,7 @@ function App() {
   const [notice,setNotice]=useState('')
   const [gift,setGift]=useState(null)
   const [giftState,setGiftState]=useState('idle')
+  const [audioPhase,setAudioPhase]=useState('idle')
   const view=useRef(null), world=useRef(null), hand=useRef(emptyHand), audio=useRef(0), photoUrls=useRef(new Set())
   const sound=useSound(audio)
   const giftActive=Boolean(gift)
@@ -351,22 +388,35 @@ function App() {
     setGiftState('loading')
     loadGift(id).then(data=>{
       if(cancelled)return
+      const list=Array.isArray(data.photos)?data.photos:[]
+      // 先上文字，照片等缩略图备好再挂上去：相框一旦建好就不会再替换贴图
       setGift({
         name:data.name||'',
         message:data.message||'愿今夜的星光，落在你身旁。',
         removed:Array.isArray(data.removed)?data.removed:[],
-        photos:(data.photos||[]).map((photo,index)=>({
-          id:'gift-'+index,name:photo.name||'照片',url:photo.data,gift:true,
-        })),
+        photos:[],
       })
       setGiftState('ready')
       if(data.hasAudio) {
+        setAudioPhase('loading')
+        sound.expectSource()
         loadGiftAudio(id).then(blob=>{
           if(cancelled)return
           const url=URL.createObjectURL(blob)
           sound.setSource(url,data.audioName||'好友分享的音乐')
-        }).catch(()=>{})
+          setAudioPhase('ready')
+        }).catch(()=>{ if(!cancelled)setAudioPhase('failed') })
       }
+      Promise.all(list.map(async (photo,index)=>({
+        id:'gift-'+index,
+        name:photo.name||'照片',
+        url:photo.data,
+        texture:await dataUrlThumbnail(photo.data)||undefined,
+        gift:true,
+      }))).then(items=>{
+        if(cancelled)return
+        setGift(current=>current?{...current,photos:items}:current)
+      })
     }).catch(error=>{
       if(cancelled)return
       setGiftState(error.message==='expired'?'expired':'error')
@@ -463,6 +513,8 @@ function App() {
           {giftState==='error'&&<p className="gift-badge is-error">分享链接已失效或不存在</p>}
           {giftState==='expired'&&<p className="gift-badge is-error">这份分享已过期</p>}
           {giftActive&&<p className="gift-badge"><Gift size={13}/>来自 {gift.name||'朋友'} 的圣诞分享</p>}
+          {giftActive&&audioPhase==='loading'&&<p className="gift-badge">♪ 正在载入 TA 选的音乐…</p>}
+          {giftActive&&audioPhase==='ready'&&!sound.playing&&<button type="button" className="gift-badge is-action" onClick={()=>sound.toggle()}><Music2 size={13}/> 轻点播放 TA 选的音乐</button>}
           <h1 lang="en">Merry <em>Christmas</em></h1>
           <p className={'hero-wish'+(displayName?' is-personal':'')}>
             {displayName?<><strong>{displayName}</strong>，{displayMessage}</>:displayMessage}

@@ -1,6 +1,7 @@
 const endpoint = '/api/gift'
 const MAX_PHOTO_CHARS = 900 * 1024
-const MAX_AUDIO_BYTES = 5 * 1024 * 1024
+export const MAX_AUDIO_BYTES = 18 * 1024 * 1024
+export const MAX_AUDIO_LABEL = '18MB'
 
 async function loadBitmap(file) {
   if (typeof createImageBitmap === 'function') {
