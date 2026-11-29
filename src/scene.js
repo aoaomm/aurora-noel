@@ -35,14 +35,18 @@ function ground() {
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=256
   const ctx=canvas.getContext('2d')
-  // 雪地接暖光：中调一旦掉到棕褐色，整片地就读成泥地/沙地。
-  // 所以整条渐变只走「暖白 → 中性灰 → 冷蓝」，暖色靠色相不靠饱和度。
+  // 雪地接暖光：整条渐变只走「暖白 → 中性灰 → 冷蓝」，暖色靠色相不靠饱和度。
+  // 白雪上叠暖光不会更白，只会更暖——所以底色必须是冷白，树下的暖才站得住。
+  // 光池半径要盖过树冠（半径 5.15）：核心只做到 2 个单位的话，暖色全被树枝挡住，
+  // 露在外面的只剩已经衰减到发灰的外圈，看着就像没有反光。
   const gradient=ctx.createRadialGradient(128,128,10,128,128,128)
-  gradient.addColorStop(0,'rgba(255,233,198,.30)')
-  gradient.addColorStop(.20,'rgba(249,208,161,.235)')
-  gradient.addColorStop(.44,'rgba(216,181,155,.135)')
-  gradient.addColorStop(.68,'rgba(170,172,180,.062)')
-  gradient.addColorStop(.88,'rgba(132,152,174,.018)')
+  gradient.addColorStop(0,'rgba(255,209,148,.90)')
+  gradient.addColorStop(.16,'rgba(255,198,132,.78)')
+  gradient.addColorStop(.30,'rgba(255,193,130,.56)')
+  gradient.addColorStop(.42,'rgba(252,196,150,.33)')
+  gradient.addColorStop(.54,'rgba(243,203,175,.15)')
+  gradient.addColorStop(.68,'rgba(228,214,206,.04)')
+  gradient.addColorStop(.80,'rgba(20,20,20,0)')
   gradient.addColorStop(1,'rgba(20,20,20,0)')
   ctx.fillStyle=gradient
   ctx.fillRect(0,0,256,256)
@@ -55,9 +59,17 @@ function ground() {
     ctx.fillStyle=i%7?'rgba(226,241,255,'+(grain*.19)+')':'rgba(255,216,166,'+(grain*.075)+')'
     ctx.fillRect(128+Math.cos(a)*r,128+Math.sin(a)*r,s,s*.83)
   }
+  // 灯光在雪面上碎成的小高光：越靠近树越密、越亮
+  for(let i=0;i<1500;i++){
+    const a=rng()*TAU,r=Math.sqrt(rng())*60,s=.35+rng()*1.6
+    ctx.fillStyle='rgba(255,234,190,'+(.09+(1-r/60)*.36)+')'
+    ctx.fillRect(128+Math.cos(a)*r,128+Math.sin(a)*r,s,s)
+  }
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
-  const glow=new T.Mesh(new T.PlaneGeometry(26,22),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}))
+  // 相机几乎贴着地平线看，地面在屏幕上被压得极扁：平面太小的话光池只够铺到树根一圈。
+  // 44×44 让暖光能真正铺开成一道光晕，而不是树下一小块。
+  const glow=new T.Mesh(new T.PlaneGeometry(44,44),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}))
   glow.rotation.x=-Math.PI/2
   glow.position.y=startY-.42
   glow.renderOrder=-4
@@ -145,7 +157,9 @@ export function createWorld(element, options) {
   const snow=snowfall(lite)
   const field=ground()
   scene.add(tree.root,snow,field.group)
-  scene.add(new T.HemisphereLight('#b0e2f4','#323b36',1.23))
+  // 地面反照率上来了：半球光的"地面色"要跟着提亮，否则树底会挂在白雪上一片死黑
+  // 顺带偏暖一点——雪面把树上的灯反上来，枝条底部是暖的
+  scene.add(new T.HemisphereLight('#b0e2f4','#9c9080',1.18))
   const cool=new T.DirectionalLight('#a0dfff',1.92)
   cool.position.set(-8,6,-6)
   const warm=new T.DirectionalLight('#ffe1a6',1.90)
@@ -162,7 +176,9 @@ export function createWorld(element, options) {
   generator.dispose()
   const worldPass=new WorldPass(sky,scene,camera)
   const composer=lite?null:new EffectComposer(renderer)
-  const bloom=lite?null:new UnrealBloomPass(new T.Vector2(1,1),.31,.49,.59)
+  // 阈值抬高：白雪本身亮度就够过阈值，不抬的话整片地会被 bloom 糊上一层白雾，
+  // 树下的暖光就再也显不出来了。真正需要发光的灯串/星星是 HDR 值，照样过。
+  const bloom=lite?null:new UnrealBloomPass(new T.Vector2(1,1),.34,.49,.72)
   const output=lite?null:new OutputPass()
   if(composer) {
     composer.addPass(worldPass)
@@ -223,7 +239,7 @@ export function createWorld(element, options) {
       camera.lookAt(controls.target)
       initialPosition=true
     }
-    camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?h*.032:-h*.005,w,h)
+    camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?-h*.012:-h*.005,w,h)
     camera.updateProjectionMatrix()
     controls.update()
   }

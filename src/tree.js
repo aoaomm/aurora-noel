@@ -353,9 +353,10 @@ function shadeTexture() {
   canvas.width=canvas.height=size
   const ctx=canvas.getContext('2d')
   const gradient=ctx.createRadialGradient(64,64,1,64,64,63)
-  gradient.addColorStop(0,'rgba(2,10,20,.5)')
-  gradient.addColorStop(.44,'rgba(2,10,20,.25)')
-  gradient.addColorStop(1,'rgba(2,10,20,0)')
+  // 白雪上的阴影偏蓝，别用纯黑
+  gradient.addColorStop(0,'rgba(18,40,62,.44)')
+  gradient.addColorStop(.44,'rgba(18,40,62,.22)')
+  gradient.addColorStop(1,'rgba(18,40,62,0)')
   ctx.fillStyle=gradient
   ctx.fillRect(0,0,size,size)
   const texture=new T.CanvasTexture(canvas)

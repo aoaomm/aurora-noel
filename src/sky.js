@@ -222,41 +222,79 @@ function drawTerrain(canvas, width, height, lite) {
     }
   }
 
+  // 雪面：整体走冷白（月光下的雪是蓝白的），亮度留给树下的暖光去抢
   const snow=ctx.createLinearGradient(0,(horizon+.022)*h,0,h)
-  snow.addColorStop(0,'#163543')
-  snow.addColorStop(.18,'#213e4b')
-  snow.addColorStop(.54,'#142b3c')
-  snow.addColorStop(1,'#05111e')
+  snow.addColorStop(0,'#a8c1d5')
+  snow.addColorStop(.10,'#cfe1ee')
+  snow.addColorStop(.34,'#e6f1f8')
+  snow.addColorStop(.62,'#ecf5fb')
+  snow.addColorStop(1,'#eaf3fb')
   fill([[-.1,horizon+.034],[.04,horizon+.043],[.2,horizon+.025],[.35,horizon+.047],[.55,horizon+.038],[.74,horizon+.045],[.9,horizon+.023],[1.1,horizon+.041],[1.1,1],[-.1,1]],snow)
 
-  for(let j=0;j<12;j++) {
-    const y=h*(horizon+.055+j*.021)
-    const drift=ctx.createLinearGradient(0,y,0,y+h*.030)
-    drift.addColorStop(0,'rgba(119,170,184,0)')
-    drift.addColorStop(.45,'rgba(119,170,184,.09)')
-    drift.addColorStop(1,'rgba(119,170,184,0)')
-    ctx.fillStyle=drift
-    ctx.beginPath()
-    ctx.moveTo(-20,y)
-    ctx.bezierCurveTo(w*.26,y-h*.016,w*.69,y+h*.029,w+20,y-h*.006)
-    ctx.lineTo(w+20,y+h*.018)
-    ctx.bezierCurveTo(w*.6,y+h*.04,w*.3,y+h*.012,-20,y+h*.026)
-    ctx.fill()
+  // 地平线羽化：山脚原本在白雪山面上切出一条硬直线
+  const shore=ctx.createLinearGradient(0,h*(horizon-.006),0,h*(horizon+.045))
+  shore.addColorStop(0,'rgba(196,216,231,0)')
+  shore.addColorStop(.55,'rgba(200,219,233,.40)')
+  shore.addColorStop(1,'rgba(206,224,237,.86)')
+  ctx.fillStyle=shore
+  ctx.fillRect(0,h*(horizon-.006),w,h*.052)
+
+  // 雪堆背光面：大尺度冷蓝软斑，才是"雪原有厚度"的来源；小噪点在这个尺寸下全被缩没了
+  // 纵向范围必须用 (.98-horizon) 收口：窄屏 horizon 是 .585，写死 .85 会把大半画到画布外，
+  // 手机底部就剩一片白板。
+  for(let i=0;i<22;i++) {
+    const x=rng()*w, y=h*(horizon+.075+rng()*(.97-horizon-.075))
+    const radius=(.07+rng()*.20)*w, squash=.14+rng()*.20
+    const pool=ctx.createRadialGradient(x,y,0,x,y,radius)
+    pool.addColorStop(0,'rgba(96,132,164,.17)')
+    pool.addColorStop(.55,'rgba(96,132,164,.075)')
+    pool.addColorStop(1,'rgba(96,132,164,0)')
+    ctx.save()
+    ctx.translate(x,y); ctx.scale(1,squash); ctx.translate(-x,-y)
+    ctx.fillStyle=pool
+    ctx.beginPath(); ctx.arc(x,y,radius,0,Math.PI*2); ctx.fill()
+    ctx.restore()
   }
-  for(let i=0;i<(lite?2600:narrow?7000:13500);i++) {
+  // 雪脊：白高光 + 紧跟一道冷蓝，成对出现才有起伏
+  for(let i=0;i<44;i++) {
+    const y=h*(horizon+.055+rng()*(.96-horizon-.055))
+    const length=(.05+rng()*.24)*w, x=rng()*w-length*.25
+    const bend=h*(.003+rng()*.008), weight=Math.max(1,(y/h-horizon)*4.5)
+    ctx.beginPath()
+    ctx.moveTo(x,y)
+    ctx.quadraticCurveTo(x+length*.5,y-bend,x+length,y)
+    ctx.lineCap='round'
+    ctx.strokeStyle='rgba(255,255,255,.54)'
+    ctx.lineWidth=weight
+    ctx.stroke()
+    ctx.strokeStyle='rgba(104,140,172,.27)'
+    ctx.lineWidth=weight*.9
+    ctx.translate(0,weight*1.5)
+    ctx.stroke()
+    ctx.translate(0,-weight*1.5)
+  }
+  for(let i=0;i<(lite?2600:narrow?9500:13500);i++) {
     const x=rng()*w, y=h*(horizon+.05+rng()*(.95-horizon))
     const depth=(y/h-horizon)*3
-    ctx.fillStyle=rng()<.5?'rgba(161,199,212,.10)':'rgba(0,13,29,.15)'
+    ctx.fillStyle=rng()<.58?'rgba(255,255,255,.42)':'rgba(126,158,186,.16)'
     ctx.fillRect(x,y,(.2+rng()*4.6)*depth,.3+depth*rng())
+  }
+  // 近处雪面的细碎晶光
+  for(let i=0;i<(lite?420:narrow?1100:2100);i++) {
+    const x=rng()*w, y=h*(horizon+.08+rng()*(.94-horizon))
+    const size=.5+rng()*1.6
+    ctx.fillStyle='rgba(255,255,255,'+(.3+rng()*.55)+')'
+    ctx.fillRect(x,y,size,size)
   }
   for(let i=0;i<34;i++) {
     const side=i%2, x=(side ? .84+rng()*.19 : rng()*.18-.01)*w
     const y=h*(horizon+.039+rng()*.025)
     pine(x,y,h*(.022+rng()*.057)*(narrow?.8:1),side?'#0a202d':'#0b202c',.19+rng()*.09)
   }
-  const vignette=ctx.createLinearGradient(0,h*.78,0,h)
-  vignette.addColorStop(0,'rgba(3,10,18,0)')
-  vignette.addColorStop(1,'rgba(3,10,18,.61)')
+  // 底部只压一层淡的冷影：既要保住左下角提示文字的可读性，又不能把白雪压回灰
+  const vignette=ctx.createLinearGradient(0,h*.84,0,h)
+  vignette.addColorStop(0,'rgba(10,26,40,0)')
+  vignette.addColorStop(1,'rgba(10,26,40,.20)')
   ctx.fillStyle=vignette
   ctx.fillRect(0,h*.78,w,h*.22)
 }

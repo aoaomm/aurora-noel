@@ -23,8 +23,10 @@ button svg{flex:none}
 .app{position:relative;isolation:isolate;width:100%;height:100dvh;min-height:100%;overflow:hidden;background:#071420}
 .world,.world canvas,.scene-shade{position:absolute;inset:0;width:100%;height:100%}
 .world canvas{display:block;touch-action:none;cursor:grab}
-.scene-shade{pointer-events:none;background:linear-gradient(90deg,rgba(4,13,23,.70),rgba(4,13,23,.44) 23%,transparent 47%),linear-gradient(0deg,rgba(3,11,20,.56),transparent 20%,transparent 89%,rgba(3,11,20,.34))}
-.app[data-lite=false] .scene-shade::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 56% 48%,transparent 48%,#030b163f 100%)}
+/* 雪地改成洁白之后，这层压暗必须跟着退：原来的 .56 底暗会把白雪压成水泥灰。
+   左边那条保持不变，标题还要靠它压住极光。 */
+.scene-shade{pointer-events:none;background:linear-gradient(90deg,rgba(4,13,23,.70),rgba(4,13,23,.40) 23%,transparent 47%),linear-gradient(0deg,rgba(8,26,42,.26),transparent 18%,transparent 90%,rgba(8,26,42,.20))}
+.app[data-lite=false] .scene-shade::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 56% 48%,transparent 52%,#030b1624 100%)}
 .topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:max(23px,env(safe-area-inset-top)) max(34px,env(safe-area-inset-right)) 0 max(35px,env(safe-area-inset-left));pointer-events:none}
 .brand{display:flex;align-items:center;gap:12px;color:#f9e9cc}
 .brand-icon{width:42px;height:42px;display:grid;place-items:center;border:1px solid #ead3a64a;border-radius:50%;color:#f2d5a6;background:#101d27a3}
@@ -170,7 +172,7 @@ button svg{flex:none}
   .dock button{width:66px;height:61px}
 }
 @media(max-width:759px){
-  .scene-shade{background:linear-gradient(0deg,#061322ed 0%,#07172380 22%,transparent 36%,transparent 85%,#07152380 100%)}
+  .scene-shade{background:linear-gradient(0deg,rgba(8,26,42,.44) 0%,rgba(8,26,42,.18) 22%,transparent 38%,transparent 86%,rgba(8,26,42,.26) 100%)}
   .topbar{padding:max(13px,env(safe-area-inset-top)) max(13px,env(safe-area-inset-right)) 0 max(13px,env(safe-area-inset-left))}
   .brand{gap:6px}
   .brand-icon{width:32px;height:32px}
