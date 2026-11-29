@@ -405,7 +405,11 @@ function App() {
           const url=URL.createObjectURL(blob)
           sound.setSource(url,data.audioName||'好友分享的音乐')
           setAudioPhase('ready')
-        }).catch(()=>{ if(!cancelled)setAudioPhase('failed') })
+        }).catch(()=>{
+          if(cancelled)return
+          setAudioPhase('failed')
+          sound.fallback()
+        })
       }
       Promise.all(list.map(async (photo,index)=>({
         id:'gift-'+index,

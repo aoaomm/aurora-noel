@@ -55,6 +55,12 @@ export function useSound(level) {
     if(element.current.paused)play(true)
     else {try{connect()}catch{}}
   }
+  // 好友分享的音乐拿不到时退回默认曲，别让收礼人一点声音都没有
+  function fallback() {
+    setTitle('Christmas by Ikson')
+    play(true)
+  }
+
   function upload(file) {
     if(!file)return
     if(localUrl.current)URL.revokeObjectURL(localUrl.current)
@@ -125,5 +131,5 @@ export function useSound(level) {
     }
   },[level])
 
-  return {element,playing,blocked,title,failed,file,upload,unlock,setSource,expectSource,toggle:()=>playing?pause():play(true)}
+  return {element,playing,blocked,title,failed,file,upload,unlock,setSource,expectSource,fallback,toggle:()=>playing?pause():play(true)}
 }
