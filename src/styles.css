@@ -128,6 +128,8 @@ button svg{flex:none}
 @keyframes share-spin{to{transform:rotate(360deg)}}
 .gallery-panel p,.notice,.help-list p{font-size:13px;line-height:1.6;color:#c1d3d2}
 .notice{color:#f5cb94!important;margin:8px 0 0}
+.gallery-note{margin:9px 0 0;padding:8px 10px;border-left:2px solid #7fb9a8;border-radius:0 5px 5px 0;background:#122b2c;font-size:12px!important;line-height:1.55;color:#a9c9c2!important}
+.gallery-empty{margin:18px 0 0;text-align:center;color:#93a9aa}
 .gallery-grid{margin-top:15px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .gallery-tile{position:relative;margin:0;aspect-ratio:1;border:5px solid #e7d9bd;border-radius:5px;background:#172d35;overflow:hidden}
 .gallery-tile img{display:block;width:100%;height:100%;object-fit:cover}

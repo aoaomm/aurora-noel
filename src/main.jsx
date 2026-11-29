@@ -261,7 +261,7 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
   </div>
 }
 
-function Gallery({items,upload,remove,notice,readOnly}) {
+function Gallery({items,upload,remove,notice,readOnly,builtInsHidden}) {
   const [opened,setOpened]=useState(null)
   useEffect(()=>{
     if(!opened)return
@@ -273,6 +273,7 @@ function Gallery({items,upload,remove,notice,readOnly}) {
   <div className="gallery-panel">
     <p>{readOnly?'这是好友分享的相册，照片不会保存到你的浏览器。':'添加照片后，相框会出现在树旁。照片仅保存在当前浏览器。'}</p>
     {!readOnly&&<FileButton accept="image/jpeg,image/png,image/webp" multiple onFiles={upload}><ImagePlus size={16}/> 上传照片</FileButton>}
+    {builtInsHidden&&<p className="gallery-note">内置的 8 张插画已自动收起，相框只放你自己的照片。删光上传的照片它们会回来。</p>}
     {notice&&<p className="notice" role="status">{notice}</p>}
     <div className="gallery-grid">
       {items.map(item=><figure className="gallery-tile" key={item.id}>
@@ -327,7 +328,11 @@ function App() {
   const displayName=giftActive?gift.name:name
   const displayMessage=giftActive?gift.message:message
   const activeRemoved=giftActive?gift.removed:removed
-  const photos=[...defaults.filter(item=>!activeRemoved.includes(item.id)),...(giftActive?gift.photos:uploads)]
+  // 内置那 8 张插画只是"空相册时的垫底素材"。一旦有了自己的照片，它们整体让位，
+  // 否则发出去是「8 张通用插画 + 我传的几张」，朋友分不清哪些是你挑的。
+  const ownPhotos=giftActive?gift.photos:uploads
+  const photos=ownPhotos.length?ownPhotos:defaults.filter(item=>!activeRemoved.includes(item.id))
+  const builtInsHidden=!giftActive && ownPhotos.length>0 && defaults.some(item=>!activeRemoved.includes(item.id))
   const sceneSettings=useRef(null)
   sceneSettings.current={settings,photos,mode}
 
@@ -559,7 +564,7 @@ function App() {
       </div>}
       {panel&&<Panel key={panel} kind={panel} close={()=>setPanel(null)}>
         {panel==='settings'&&<Settings settings={settings} setSettings={setSettings} mode={mode} setMode={setMode} sound={sound}/>}
-        {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} notice={notice} readOnly={giftActive}/>}
+        {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} notice={notice} readOnly={giftActive} builtInsHidden={builtInsHidden}/>}
         {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
         {panel==='help'&&<Help/>}
       </Panel>}
