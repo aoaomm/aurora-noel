@@ -1,5 +1,5 @@
 const TTL = 30 * 24 * 60 * 60 * 1000
-const MAX_BODY = 6 * 1024 * 1024
+const MAX_BODY = 12 * 1024 * 1024
 const MAX_AUDIO = 20 * 1024 * 1024
 
 const json = (status, body) => new Response(JSON.stringify(body), {

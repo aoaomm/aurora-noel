@@ -54,7 +54,7 @@ export async function createShareLink({ name, message, removed, photos, audioFil
     audioName: audioFile?.name || '',
     hasAudio: Boolean(audioFile),
   })
-  if (body.length > 5 * 1024 * 1024) throw new Error('too-large')
+  if (body.length > 10 * 1024 * 1024) throw new Error('too-large')
 
   let response
   try {
