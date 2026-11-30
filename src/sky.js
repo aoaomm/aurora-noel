@@ -100,12 +100,17 @@ const terrainFragment = `
   uniform sampler2D image;
   uniform float panX;
   uniform float panY;
+  uniform float snowTop;
   varying vec2 vUv;
   void main(){
-    // 横向走镜像平铺：跟着视角滑出去也不会在左右边缘留下空白（雪山左右对折，看不出接缝），
-    // 纵向直接平移再夹住——抬头时上沿会露出一截地形画布外的天空，那本来就是透明的。
+    // 横向走镜像平铺：跟着视角滑出去也不会在左右边缘留下空白（雪山左右对折，看不出接缝）
     float m=mod(vUv.x+panX,2.);
-    gl_FragColor=texture2D(image,vec2(1.-abs(m-1.),clamp(vUv.y+panY,0.,1.)));
+    // 纵向不能直接夹住：俯视时"雪线以下"会整个滑出画布，夹边等于把底边一行拉成一片死白。
+    // 改成把画布里的整条雪带按比例摊到「屏幕底边 → 雪线」之间，颗粒、雪堆阴影都还在。
+    // panY=0 时这就是恒等变换，默认构图不变；抬头（panY>0）则是把雪带压扁，正好是仰视该有的样子。
+    float seam=snowTop-panY;
+    float ty=vUv.y>=seam ? vUv.y+panY : snowTop*(vUv.y/max(seam,.0001));
+    gl_FragColor=texture2D(image,vec2(1.-abs(m-1.),clamp(ty,0.,1.)));
     #include <colorspace_fragment>
   }
 `
@@ -133,6 +138,9 @@ function cycle(t, out) {
 // scene.js 里的相机是 PerspectiveCamera(40, …)，半视角 20°
 const TAN_HALF=Math.tan(20*Math.PI/180)
 const TAU=Math.PI*2
+// 与 scene.js 的 controls.minPolarAngle=.55 对应：压到底时视线向下 58.5°，俯仰曲线的满量程
+const LOOK_MAX=Math.PI/2-.55
+const horizonAt=look=>.5+.5*Math.tan(look)/TAN_HALF
 
 export function makeSky(lite) {
   const scene = new T.Scene()
@@ -149,7 +157,7 @@ export function makeSky(lite) {
   const texture = new T.CanvasTexture(document.createElement('canvas'))
   texture.colorSpace = T.SRGBColorSpace
   // 地形和天幕要用同一组平移量，否则山会从极光上飘开
-  const terrainUniforms = { image:{value:texture}, panX:{value:0}, panY:{value:0} }
+  const terrainUniforms = { image:{value:texture}, panX:{value:0}, panY:{value:0}, snowTop:{value:.272} }
   const terrain = new T.Mesh(quad, new T.ShaderMaterial({
     uniforms:terrainUniforms, vertexShader:screenVertex, fragmentShader:terrainFragment,
     transparent:true, depthTest:false, depthWrite:false,
@@ -159,11 +167,13 @@ export function makeSky(lite) {
   scene.add(terrain)
   let drawnWidth = 0, drawnHeight = 0, repaint = 0
   // 方位角是累加的：绕过 ±180° 时 atan2 会跳一整圈，不接起来背景会瞬移
-  const view = { yaw:0, prev:null, base:null }
+  const view = { yaw:0, prev:null, base:null, snowTop:0 }
   const paint = (width, height) => {
     drawnWidth = width
     drawnHeight = height
-    drawTerrain(texture.image, width, height, lite)
+    // 雪线的位置（纹理 v 坐标）：俯视时 panY 最多推到雪线刚好退出画面顶部，再往上就只剩拉长的底边
+    view.snowTop = 1 - (drawTerrain(texture.image, width, height, lite) + .062)
+    terrainUniforms.snowTop.value = view.snowTop
     texture.needsUpdate = true
   }
   return {
@@ -180,16 +190,21 @@ export function makeSky(lite) {
       uniforms.panX.value = -view.yaw / TAU * .78
       terrainUniforms.panX.value = uniforms.panX.value
       // 地平线本该落在哪：小孔成像下 tan(俯角) 占半视角的比例就是画面高度的一半
-      const horizon = .5 + .5 * Math.tan(lookDown) / TAN_HALF
+      const horizon = horizonAt(lookDown)
       // 第一帧的机位当基准，默认构图一点不动
       if(view.base === null) view.base = horizon
       const gap = horizon - view.base
-      // 真实地平线能从画面底部一路顶出画外，直接线性映射会把天空挤没；
-      // 指数曲线压一下：低头到底只抬 0.40 屏，抬头到底落 0.12 屏。
-      // 下限只到 0.32：再往上顶就整屏都是雪了，极光连同星野一起被挤出画外，贺卡会显得空
-      uniforms.panY.value = gap >= 0
-        ? -.32 * (1 - Math.exp(-gap / .72))
-        : .24 * (1 - Math.exp(gap / .26))
+      // 往下：理论位移就是 -gap（地平线跟着真实地平线走），但地形画只有一屏高，
+      // 最多推到「雪线刚好退出画面顶部」。曲线用幂函数而不是 tanh——
+      // tanh 头一两成就吃掉大半行程，稍微一拖天就没了；幂曲线全程均匀：
+      // 小俯角几乎与物理一致，拖到底刚好铺满，中间那几档"三分之四视角"才留得住。
+      const floor = view.snowTop ? view.snowTop - 1 - .02 : -.75
+      if(gap >= 0) {
+        const span = horizonAt(LOOK_MAX) - view.base
+        uniforms.panY.value = floor * Math.pow(Math.min(gap / (span > .001 ? span : 1), 1), .72)
+      } else {
+        uniforms.panY.value = .24 * (1 - Math.exp(gap / .26))
+      }
       terrainUniforms.panY.value = uniforms.panY.value
       // 色相跟着方位走，转 90° 换一种；tintA/tintB 差一点相位，一屏之内左右还有渐变
       const turn = -view.yaw / TAU
@@ -384,4 +399,5 @@ function drawTerrain(canvas, width, height, lite) {
   vignette.addColorStop(1,'rgba(10,26,40,.10)')
   ctx.fillStyle=vignette
   ctx.fillRect(0,h*.78,w,h*.22)
+  return horizon
 }
