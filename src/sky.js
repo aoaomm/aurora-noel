@@ -11,6 +11,12 @@ const skyFragment = `
   uniform float aspect;
   uniform float mobile;
   uniform float lightweight;
+  // 视角相关的三个量：横向视差、以及极光的两个色相锚点
+  // （方位角由 JS 换算成 panX / tintA / tintB，转一圈颜色会走 青绿→靛蓝→紫→玫瑰）
+  uniform float panX;
+  uniform float panY;
+  uniform vec3 tintA;
+  uniform vec3 tintB;
   varying vec2 vUv;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }
@@ -38,11 +44,16 @@ const skyFragment = `
     float rays=smoothstep(-.052,.038,height)*exp(-max(height,0.)*7.2);
     float envelope=smoothstep(-.92,-.36,x)*(1.-smoothstep(.46,1.22,x));
     float variation=.28+.72*clouds(vec2(x*8.+id*9.,time*.14));
-    vec3 teal=mix(vec3(.012,.45,.31),vec3(.075,.90,.61),pow(band,1.5));
-    vec3 violet=vec3(.38,.095,.62);
-    vec3 shade=mix(teal,violet,smoothstep(.025,.17,height)*(.55+.42*sin(x*4.+id)*sin(x*4.+id)));
+    // 颜色跟着方位走：同一屏里左边偏 tintA、右边偏 tintB，转起来看到的色相就不一样
+    vec3 tint=mix(tintA,tintB,smoothstep(-.85,.85,x));
+    // 暗端只能压到一半：原配色从 (.075,.90,.61) 退到 (.012,.45,.31)，绿意还留着，
+    // 所以整片光幕是半透明的绿纱；压到接近黑就只剩一根亮芯，细密光丝全部消失。
+    vec3 hi=mix(tint*.52,tint,pow(band,1.5));
+    // 下缘偏紫红：真极光的底面是紫的，纯跟主色走会变成一根蓝管子
+    vec3 acc=vec3(tint.r*.72+tint.g*.16,tint.g*.13+tint.b*.05,tint.b*.92);
+    vec3 shade=mix(hi,acc,smoothstep(.025,.17,height)*(.55+.42*sin(x*4.+id)*sin(x*4.+id)));
     return (shade*(band*(.45+.33*fine)+rays*(.17+1.9*ribs*mix(.4,1.,vein)))+
-      vec3(.013,.14,.15)*exp(-abs(height)*16.))*variation*envelope*(1.-id*.16);
+      tint*.14*exp(-abs(height)*16.))*variation*envelope*(1.-id*.16);
   }
   float starfield(vec2 p,float grids,float cutoff) {
     vec2 g=p*grids, cell=floor(g), f=fract(g)-.5;
@@ -53,8 +64,11 @@ const skyFragment = `
       * (.82+.18*sin(time*.64+h*110.));
   }
   void main(){
-    vec2 uv=vUv;
-    vec2 p=vec2((uv.x-.5)*mix(clamp(aspect,.82,2.1),1.30,mobile),uv.y);
+    // 天幕挂在无穷远，只跟视线方向有关：panX 来自方位角（转头 → 整片天横着滑过一个画幅），
+    // panY 来自俯仰角（低头 → 地平线连同极光一起抬上去）。
+    // 地形层用同一组 panX/panY，两层才不会脱开。
+    vec2 uv=vec2(vUv.x+panX,vUv.y+panY);
+    vec2 p=vec2((vUv.x-.5)*mix(clamp(aspect,.82,2.1),1.30,mobile)+panX,uv.y);
     vec3 c=mix(vec3(.045,.135,.191),vec3(.012,.028,.068),smoothstep(.13,.96,uv.y));
     c+=vec3(.037,.026,.092)*exp(-length((uv-vec2(.76,.72))*vec2(2.,3.))*2.);
     c+=vec3(.009,.044,.054)*clouds(vec2(p.x*6.,p.y*11.))*sin(uv.y*3.1);
@@ -82,25 +96,70 @@ const skyFragment = `
   }
 `
 
+const terrainFragment = `
+  uniform sampler2D image;
+  uniform float panX;
+  uniform float panY;
+  varying vec2 vUv;
+  void main(){
+    // 横向走镜像平铺：跟着视角滑出去也不会在左右边缘留下空白（雪山左右对折，看不出接缝），
+    // 纵向直接平移再夹住——抬头时上沿会露出一截地形画布外的天空，那本来就是透明的。
+    float m=mod(vUv.x+panX,2.);
+    gl_FragColor=texture2D(image,vec2(1.-abs(m-1.),clamp(vUv.y+panY,0.,1.)));
+    #include <colorspace_fragment>
+  }
+`
+
+// 极光配色按方位轮换：转一圈依次是 青绿 → 冰蓝 → 靛蓝 → 紫罗兰 → 玫瑰。
+// 数值是 shader 里 y 通道的原生尺度（后面还有一次 pow 2.45），别换成 sRGB 十六进制。
+// 关键：各色的"pow 之后"亮度要压到接近，否则蓝色通道一饱和就把光束纹理糊平（绿是亮度主力，
+// 蓝紫必须把通道值顶到 1 以上才追得回来，超过 1 让它自然削顶成白芯，反而更像真极光）。
+const PHASE = [
+  [.075,.90,.61],
+  [.14,.78,.92],
+  [.40,.52,1.15],
+  [.92,.36,1.05],
+  [1.00,.44,.60],
+]
+
+function cycle(t, out) {
+  const n=PHASE.length
+  const f=(((t%1)+1)%1)*n
+  const i=Math.floor(f)%n, j=(i+1)%n, k=f-Math.floor(f)
+  const w=k*k*(3-2*k), a=PHASE[i], b=PHASE[j]
+  out.set(a[0]+(b[0]-a[0])*w, a[1]+(b[1]-a[1])*w, a[2]+(b[2]-a[2])*w)
+}
+
+// scene.js 里的相机是 PerspectiveCamera(40, …)，半视角 20°
+const TAN_HALF=Math.tan(20*Math.PI/180)
+const TAU=Math.PI*2
+
 export function makeSky(lite) {
   const scene = new T.Scene()
   const camera = new T.Camera()
   const quad = new T.PlaneGeometry(2, 2)
-  const uniforms = { time:{value:0}, aspect:{value:1}, mobile:{value:0}, lightweight:{value:lite?1:0} }
+  const uniforms = {
+    time:{value:0}, aspect:{value:1}, mobile:{value:0}, lightweight:{value:lite?1:0},
+    panX:{value:0}, panY:{value:0},
+    tintA:{value:new T.Vector3(...PHASE[0])}, tintB:{value:new T.Vector3(...PHASE[1])},
+  }
   const sky = new T.Mesh(quad, new T.ShaderMaterial({ uniforms, vertexShader:screenVertex, fragmentShader:skyFragment, depthTest:false, depthWrite:false }))
   sky.frustumCulled = false
   scene.add(sky)
   const texture = new T.CanvasTexture(document.createElement('canvas'))
   texture.colorSpace = T.SRGBColorSpace
+  // 地形和天幕要用同一组平移量，否则山会从极光上飘开
+  const terrainUniforms = { image:{value:texture}, panX:{value:0}, panY:{value:0} }
   const terrain = new T.Mesh(quad, new T.ShaderMaterial({
-    uniforms:{ image:{value:texture} }, vertexShader:screenVertex,
-    fragmentShader:'uniform sampler2D image; varying vec2 vUv; void main(){gl_FragColor=texture2D(image,vUv); #include <colorspace_fragment> }'.replace('#include', '\n#include').replace('> }','>\n}'),
+    uniforms:terrainUniforms, vertexShader:screenVertex, fragmentShader:terrainFragment,
     transparent:true, depthTest:false, depthWrite:false,
   }))
   terrain.frustumCulled = false
   terrain.renderOrder = 1
   scene.add(terrain)
   let drawnWidth = 0, drawnHeight = 0, repaint = 0
+  // 方位角是累加的：绕过 ±180° 时 atan2 会跳一整圈，不接起来背景会瞬移
+  const view = { yaw:0, prev:null, base:null }
   const paint = (width, height) => {
     drawnWidth = width
     drawnHeight = height
@@ -109,6 +168,34 @@ export function makeSky(lite) {
   }
   return {
     scene, camera, uniforms,
+    // azimuth：视线方位角（弧度，可任意累积）；lookDown：视线向下压了多少弧度（抬头为负）
+    setView(azimuth, lookDown) {
+      if(view.prev === null) view.prev = azimuth
+      let step = azimuth - view.prev
+      if(step > Math.PI) step -= TAU
+      else if(step < -Math.PI) step += TAU
+      view.yaw += step
+      view.prev = azimuth
+      // 转满一圈，天空横着走完 0.78 个画幅（走满一圈会因为镜像平铺露馅）
+      uniforms.panX.value = -view.yaw / TAU * .78
+      terrainUniforms.panX.value = uniforms.panX.value
+      // 地平线本该落在哪：小孔成像下 tan(俯角) 占半视角的比例就是画面高度的一半
+      const horizon = .5 + .5 * Math.tan(lookDown) / TAN_HALF
+      // 第一帧的机位当基准，默认构图一点不动
+      if(view.base === null) view.base = horizon
+      const gap = horizon - view.base
+      // 真实地平线能从画面底部一路顶出画外，直接线性映射会把天空挤没；
+      // 指数曲线压一下：低头到底只抬 0.40 屏，抬头到底落 0.12 屏。
+      // 下限只到 0.32：再往上顶就整屏都是雪了，极光连同星野一起被挤出画外，贺卡会显得空
+      uniforms.panY.value = gap >= 0
+        ? -.32 * (1 - Math.exp(-gap / .72))
+        : .24 * (1 - Math.exp(gap / .26))
+      terrainUniforms.panY.value = uniforms.panY.value
+      // 色相跟着方位走，转 90° 换一种；tintA/tintB 差一点相位，一屏之内左右还有渐变
+      const turn = -view.yaw / TAU
+      cycle(turn, uniforms.tintA.value)
+      cycle(turn + .07, uniforms.tintB.value)
+    },
     resize(width, height) {
       uniforms.aspect.value = width / height
       uniforms.mobile.value = width < 760 ? 1 : 0

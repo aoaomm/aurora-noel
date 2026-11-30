@@ -297,6 +297,10 @@ export function createWorld(element, options) {
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
+    // 背景没有真正的三维几何，只能每帧按镜头方向反推：方位角决定横向滑动与色相，
+    // 俯仰角决定地平线落在画面哪个高度——俯视时雪原会真的铺满画面。
+    const dx=controls.target.x-camera.position.x, dz=controls.target.z-camera.position.z
+    sky.setView(Math.atan2(dx,dz), Math.atan2(camera.position.y-controls.target.y, Math.hypot(dx,dz)))
     field.ringMaterial.opacity=.10+Math.sin(time*.8)*.035
     const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y)
     const next=burst?'burst':hovered?'hover':'idle'
