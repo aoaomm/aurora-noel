@@ -76,7 +76,7 @@ export function Card({ name, message='愿今夜的星光，落在你身旁。', 
     <span className="card-halo" aria-hidden="true"/>
     <button type="button" className="card" onClick={open} aria-label="打开贺卡，走进圣诞树">
       <span className="card-frame" aria-hidden="true"/>
-      <span className="card-kicker">Aurora Noël</span>
+      <span className="card-kicker">Aurora Christmas</span>
       <span className="card-title">Merry<em>Christmas</em></span>
       <span className="card-rule" aria-hidden="true"><i/></span>
       <span className={'card-wish'+(pending?' is-pending':'')}>
@@ -88,7 +88,7 @@ export function Card({ name, message='愿今夜的星光，落在你身旁。', 
             </>}
       </span>
       <span className="card-foot" aria-hidden="true">
-        <span>25 · 12</span><span>Aurora Noël</span>
+        <span>25 · 12</span><span>Aurora Christmas</span>
       </span>
       <span className="card-seal"><Snowflake size={25} strokeWidth={1.15}/></span>
       <span className="card-hint">轻触火漆印，打开这棵树</span>

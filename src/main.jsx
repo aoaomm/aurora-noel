@@ -521,7 +521,7 @@ function App() {
     {revealing&&<>
       <div className="scene-shade" aria-hidden="true"/>
       <header className="topbar">
-        <div className="brand"><div className="brand-icon"><Snowflake size={23} strokeWidth={1.35}/></div><span>Aurora <em>Noël</em></span></div>
+        <div className="brand"><div className="brand-icon"><Snowflake size={23} strokeWidth={1.35}/></div><span>Aurora <em>Christmas</em></span></div>
         <div className="header-actions">
           <div className="status" data-active={status!=='idle'} aria-live="polite">
             <span className="status-dot"/><span>{mode==='tree'?'圣诞树':'星光漂浮'}</span><i/><span>{gestureLabel}</span>{lite&&<small>LITE</small>}{auto&&<small>AUTO</small>}
