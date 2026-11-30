@@ -135,9 +135,29 @@ export function makeGallery(reduce, renderer) {
   let lastHitAt = 0
   let holdClock = 0
   let nextPosition = 0
-  // 窄屏水平视角小，半径照桌面给会把两端的相框切掉半张
-  let radiusScale = 1
+  // 窄屏水平半视角只有 9.5°（fov 40 × 宽高比 0.46），桌面那圈半径 8 的环在手机上
+  // 有一半落在画面外——实测 8 张照片只有 1 张在屏幕内，其余 px 是 -3 / 416 这种。
+  // 相框还贴着地面排（y 从 -3.67 起），手机上正好压在屏幕最下缘和底部按钮底下。
+  // 所以窄屏同时缩环 + 抬高：半径 ×.62、纵向 ×.70，让它们浮在树腰外侧。
+  let radiusScale = 1, liftScale = 1, restScale = .87
   const ringRadius = index => (8 + Math.floor(index / 8) % 3 * .47) * radiusScale
+  const homeFor = (angle, index) => new T.Vector3(
+    Math.sin(angle) * ringRadius(index),
+    (-3.67 + (index * 7 % 9) * .60) * liftScale,
+    Math.cos(angle) * ringRadius(index),
+  )
+
+  // 黄金角螺旋的前两张几乎都落在 x≈0（一前一后），背面那张会被树整个挡住。
+  // 所以前 4 张改成排在树的前半圈（±54°）上，按总数均分——只传 2 张时正好一左一右，
+  // 第 5 张起再回到黄金角绕到背面，照片多的时候依旧均匀。
+  const FRONT_ARC = 4, ARC_HALF = .95
+  function angleFor(position, total, index) {
+    if (position < FRONT_ARC) {
+      const slots = Math.min(FRONT_ARC, Math.max(2, total))
+      return -ARC_HALF + (position / (slots - 1)) * ARC_HALF * 2
+    }
+    return index * 2.399963 + .53
+  }
 
   function update(items) {
     const current = new Set(items.map(item => item.id))
@@ -151,12 +171,11 @@ export function makeGallery(reduce, renderer) {
     for (const item of items) {
       if (cards.has(item.id)) continue
       const index = nextPosition++
-      const angle = index * 2.399963 + .53
-      const radius = ringRadius(index)
-      const home = new T.Vector3(Math.sin(angle) * radius, -3.67 + (index * 7 % 9) * .60, Math.cos(angle) * radius)
+      const angle = angleFor(items.indexOf(item), items.length, index)
+      const home = homeFor(angle, index)
       const group = new T.Group()
       group.position.copy(home)
-      group.scale.setScalar(.87)
+      group.scale.setScalar(restScale)
       const frame = frameModel.make()
       frame.box.userData.id = item.id
       group.add(frame.pivot)
@@ -273,7 +292,7 @@ export function makeGallery(reduce, renderer) {
       desiredRotation.copy(facing).multiply(pitch.setFromAxisAngle(up, tilt))
       card.group.position.lerp(desired, movement)
       card.group.quaternion.slerp(desiredRotation, alignment)
-      card.group.scale.setScalar(T.MathUtils.damp(card.group.scale.x, active ? 1.3 : .87, 5.6, dt))
+      card.group.scale.setScalar(T.MathUtils.damp(card.group.scale.x, active ? restScale * 1.5 : restScale, 5.6, dt))
 
       if (card.flipTime < 1) {
         card.flipTime = Math.min(1, card.flipTime + dt / .76)
@@ -286,16 +305,16 @@ export function makeGallery(reduce, renderer) {
 
   return {
     root, update, frame, tap,
-    // 窄屏水平视角只有桌面的一半，同半径会把两侧相框切掉半张，稍微收一圈
+    // 窄屏水平视角只有桌面的一半，同半径会把两侧相框切掉半张，所以缩环 + 抬高
     resize(narrow) {
-      const next = narrow ? .9 : 1
-      if (next === radiusScale) return
-      radiusScale = next
-      for (const card of cards.values()) {
-        const radius = ringRadius(card.index)
-        card.home.x = Math.sin(card.angle) * radius
-        card.home.z = Math.cos(card.angle) * radius
-      }
+      const nextRadius = narrow ? .62 : 1
+      const nextLift = narrow ? .70 : 1
+      const nextRest = narrow ? 1.02 : .87
+      if (nextRadius === radiusScale && nextLift === liftScale && nextRest === restScale) return
+      radiusScale = nextRadius
+      liftScale = nextLift
+      restScale = nextRest
+      for (const card of cards.values()) card.home.copy(homeFor(card.angle, card.index))
     },
     dispose() {
       update([])
