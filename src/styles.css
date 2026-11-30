@@ -148,26 +148,81 @@ button svg{flex:none}
 .camera-message.ready{color:#a8f7cb}
 .camera-toggle{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#132634;color:#e8d8b7;font-size:11px}
 
-.intro{position:absolute;z-index:9;inset:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#19394a 0%,#102633 34%,#071522 67%,#030c15 94%);transition:opacity 1.3s ease,filter 1.3s ease}
-.intro::before{content:"";position:absolute;inset:-18%;background:radial-gradient(ellipse at 67% 4%,#1a796a5c 0%,transparent 49%),radial-gradient(ellipse at 95% 51%,#4d25643f 0%,transparent 48%),radial-gradient(ellipse at 2% 22%,#425a804a,transparent 45%);filter:blur(26px);animation:polar-drift 12s ease-in-out infinite alternate;pointer-events:none}
-.intro-closing{opacity:0;filter:blur(7px);pointer-events:none}
-.intro canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.intro-brand,.intro-skip{position:absolute;top:max(24px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px;font-size:11px}
-.intro-brand{left:max(28px,env(safe-area-inset-left));color:#ecd0a5;letter-spacing:.20em}
-.intro-skip{right:max(28px,env(safe-area-inset-right));padding:7px 8px;border:1px solid #d6c8ac61;border-radius:5px;background:#102332;color:#fff0d9}
-.intro-copy{position:relative;text-align:center;padding:20px;max-width:100%;transform:translateY(-14px)}
-.intro-flake{color:#edc48d;filter:drop-shadow(0 0 12px #f4ce8c82)}
-.intro-copy h1{margin:13px 0 0;font:500 clamp(55px,10vw,152px)/.88 var(--serif);letter-spacing:-.035em;color:#fff0d2;text-shadow:0 0 40px #e6b87764}
-.intro-copy h1 em{color:#f3c998;font-weight:500}
-.intro-copy p{font-size:clamp(13px,1.5vw,21px);color:#e8e4d2;margin:20px 0 0;line-height:1.65;letter-spacing:.12em}
-.intro-rule{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0 0;color:#e5be82}
-.intro-rule::before,.intro-rule::after{content:"";width:55px;height:1px;background:linear-gradient(90deg,transparent,#e9c18e9d)}
-.intro-rule::after{transform:rotate(180deg)}
-.intro-enter{position:absolute;bottom:max(11vh,calc(env(safe-area-inset-bottom) + 28px));left:0;right:0;display:flex;justify-content:center}
-.intro-enter button{display:flex;align-items:center;gap:10px;padding:11px 14px;color:#ffe7b9;background:#152933;border:1px solid #e4bf8d79;border-radius:7px;font-size:12px;animation:appear .48s ease both}
-.intro-enter button:hover,.intro-skip:hover{border-color:#f5cea0;background:#283c43}
-@keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-@keyframes polar-drift{from{transform:translateX(-3%) rotate(-4deg)}to{transform:translateX(4%) rotate(3deg)}}
+/* ---------- 开场贺卡 ----------
+   纸卡是唯一的主角，背景只负责"夜"。整层在点开后整体淡出，
+   底下的 3D 场景同时从 1.075 缩回 1，形成"退后一步看树"的错觉。 */
+.card-layer{position:absolute;z-index:9;inset:0;display:grid;place-items:center;overflow:hidden;transition:opacity 1.05s ease;
+  background:radial-gradient(115% 78% at 64% 6%,#1d4a5047 0%,transparent 56%),radial-gradient(92% 70% at 92% 38%,#432a5e42 0%,transparent 62%),radial-gradient(100% 88% at 6% 22%,#2b446b40 0%,transparent 56%),linear-gradient(180deg,#0a1a26 0%,#071522 46%,#040c14 100%)}
+.card-layer::before{content:"";position:absolute;inset:-22%;pointer-events:none;filter:blur(34px);animation:card-drift 16s ease-in-out infinite alternate;
+  background:radial-gradient(ellipse at 62% 0%,#1b7a6b38,transparent 46%),radial-gradient(ellipse at 96% 52%,#5b2a7034,transparent 44%)}
+.card-snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.card-halo{position:absolute;width:min(760px,94vw);aspect-ratio:1;border-radius:50%;pointer-events:none;filter:blur(18px);
+  background:radial-gradient(circle,#ffdfae4a 0%,#ffd6a018 44%,transparent 70%);transition:opacity .9s ease}
+.card-layer.is-open{opacity:0;pointer-events:none}
+.card-layer.is-open .card-halo{opacity:0}
+
+/* 纸：底色从顶部的一点暖白压向边缘的米黄，再叠一层极淡的噪点做纸纹。
+   不加任何插画和装饰图形——版式、细线、字号对比就是全部排版语言。 */
+.card{position:relative;width:min(470px,86vw);aspect-ratio:1/1.33;padding:clamp(36px,5.2vw,58px) clamp(27px,4.4vw,48px) clamp(52px,6.4vw,72px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:0;border-radius:3px;color:#4c463a;overflow:visible;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E"),radial-gradient(128% 108% at 50% -6%,#fdf9f0 0%,#f8f1e2 46%,#efe4cd 100%);
+  box-shadow:0 34px 80px -26px #020a12d9,0 10px 26px -14px #020a12a8,0 1px 0 #ffffffb3 inset,0 0 1px #8a755233;
+  animation:card-in 1.05s cubic-bezier(.19,.75,.28,1) backwards}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 58px #a48a5f2b}
+.card-frame{position:absolute;inset:clamp(13px,1.9vw,17px);border:1px solid #967d5640;pointer-events:none}
+.card-frame::after{content:"";position:absolute;inset:4px;border:1px solid #967d561f}
+.card-kicker{position:relative;font-size:9.5px;font-weight:600;letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:#a08a63}
+.card-title{position:relative;display:flex;flex-direction:column;align-items:center;margin:clamp(14px,2.4vw,22px) 0 0;
+  font:500 clamp(38px,6.4vw,60px)/1 var(--serif);letter-spacing:.012em;color:#22312c;text-shadow:0 1px 0 #fffdf8}
+.card-title em{font-style:italic;font-weight:500;color:#2c4440;margin-top:-.1em;letter-spacing:.004em}
+.card-rule{position:relative;display:flex;align-items:center;gap:11px;width:min(190px,58%);margin:clamp(15px,2.4vw,22px) 0 0}
+.card-rule::before,.card-rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#a98f6252)}
+.card-rule::after{background:linear-gradient(270deg,transparent,#a98f6252)}
+.card-rule i{width:4px;height:4px;transform:rotate(45deg);border:1px solid #a98f6299}
+.card-wish{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;margin:clamp(17px,2.6vw,24px) 0 0;transition:opacity .55s ease}
+.card-to{color:#8a7148;font:500 clamp(13px,1.5vw,15px)/1.4 var(--serif);letter-spacing:.12em}
+.card-body{max-width:23em;color:#4c463a;font-size:clamp(12.5px,1.34vw,14.5px);line-height:2.1;letter-spacing:.14em;text-wrap:pretty}
+/* 好友的祝福还没拉回来时不要留一个空洞：用同样字号的呼吸提示把版面撑住 */
+.card-loading{color:#9c8a6a;font-size:clamp(12.5px,1.34vw,14.5px);line-height:2.1;letter-spacing:.24em;text-indent:.24em;animation:card-breathe 1.9s ease-in-out infinite}
+.card-foot{position:absolute;left:clamp(27px,4.4vw,48px);right:clamp(27px,4.4vw,48px);bottom:clamp(24px,3.2vw,32px);
+  display:flex;justify-content:space-between;font-size:8.5px;letter-spacing:.28em;text-transform:uppercase;color:#a8957299}
+/* 火漆印卡在卡片下边缘正中，半出血。它是整个封面上唯一带颜色的东西，
+   所以"该点哪里"不需要箭头，颜色本身就是指示。 */
+.card-seal{position:absolute;left:50%;bottom:-27px;transform:translateX(-50%);width:56px;height:56px;display:grid;place-items:center;
+  border-radius:49% 51% 48% 52%/52% 48% 51% 49%;color:#fbe9cd;
+  background:radial-gradient(circle at 34% 26%,#c04a3c 0%,#9a3129 44%,#75201c 78%,#5e1614 100%);
+  box-shadow:0 9px 20px -5px #3d0b0ac9,0 0 0 1px #5c1713a8,0 1px 2px #ffd8bc59 inset,0 -6px 12px #3d0a09a6 inset;
+  transition:transform .35s cubic-bezier(.2,.8,.3,1)}
+.card-seal::before{content:"";position:absolute;inset:6px;border:1px solid #ffe1bb30;border-radius:50%}
+.card-seal::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid #ff9d6b;opacity:0;animation:seal-ring 3.6s ease-out infinite}
+.card-hint{position:absolute;left:0;right:0;bottom:-58px;text-align:center;font-size:9.5px;letter-spacing:.3em;text-indent:.3em;
+  color:#d8c9aa8a;transition:color .3s}
+.card:hover .card-seal{transform:translateX(-50%) translateY(-2px) scale(1.045)}
+.card:hover .card-hint{color:#f0dcb6b8}
+/* 纸不该"变透明"消失：那样会在树前留下一块边界清晰的半透明米色方片。
+   让它朝观者飘近、放大，同时整体化开（blur），读起来才是"这封信被收起来了"。
+   opacity 比 transform 先走完，收尾那 0.4 秒只剩一层雾，树从中浮出来。 */
+.card-layer.is-open .card{opacity:0;transform:translateY(-2%) scale(1.34);filter:blur(15px);
+  transition:opacity .66s ease,transform 1.3s cubic-bezier(.28,.62,.3,1),filter .85s ease}
+@keyframes card-breathe{0%,100%{opacity:.42}50%{opacity:.95}}
+@keyframes card-in{from{opacity:0;transform:translateY(22px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes card-drift{from{transform:translateX(-3%) rotate(-3deg)}to{transform:translateX(3%) rotate(2deg)}}
+@keyframes seal-ring{0%{opacity:.3;transform:scale(.94)}70%,100%{opacity:0;transform:scale(1.18)}}
+/* 树在卡片背后一直是活的，只是被推近、还没露脸而已。
+   点开后缩回原位 = 退后一步；建好之后再淡入，避免"卡片没了但树还没到"的空场。 */
+.world{opacity:0;transform:scale(1.075);transition:opacity 1.15s ease,transform 1.55s cubic-bezier(.2,.72,.3,1)}
+.app[data-ready=true] .world{opacity:1}
+.app[data-live=true] .world{transform:none}
+@keyframes ui-in{from{opacity:0}to{opacity:1}}
+.topbar,.hero,.dock,.footer{animation:ui-in .95s ease .3s backwards}
+@media(max-height:730px){.card{aspect-ratio:auto}}
+/* 横屏手机（844×390 这种）：卡片几乎顶满上下，火漆印那圈 +58px 的提示会被 overflow 裁到画面外。
+   矮屏上把封印和提示一起往里收，保证"该点哪里"始终看得见。 */
+@media(max-height:620px){
+  .card-seal{width:47px;height:47px;bottom:-22px}
+  .card-seal::before{inset:5px}
+  .card-hint{bottom:-29px;font-size:8px;letter-spacing:.2em;text-indent:.2em}
+}
 
 @media(max-width:1050px){
   .dock{right:max(20px,env(safe-area-inset-right))}
@@ -209,13 +264,23 @@ button svg{flex:none}
   .hand-preview{right:8px;bottom:max(88px,calc(env(safe-area-inset-bottom) + 72px))}
   .camera-feed{width:117px}
   .panel{width:min(420px,100vw)}
-  .intro-copy h1 em{display:block}
-  .intro-brand{left:13px}
-  .intro-skip{right:13px}
+  .card{width:min(400px,88vw);padding:34px 26px 54px}
+  .card-title{font-size:clamp(34px,10.4vw,46px)}
+  .card-body{font-size:12.5px;line-height:2;letter-spacing:.1em}
+  .card-foot{left:26px;right:26px;bottom:22px;font-size:7.5px;letter-spacing:.22em}
+  .card-seal{width:52px;height:52px;bottom:-25px}
+  .card-hint{bottom:-52px;font-size:8.5px;letter-spacing:.22em;text-indent:.22em}
+  .card-halo{width:124vw}
 }
 @media(max-width:759px) and (max-height:690px){
   .dock{bottom:31px}
   .dock button{height:34px}
+  /* 矮屏（比如 iPhone SE 横过来）再收一档，别让火漆印和提示条被挤出画面 */
+  .card{padding:26px 24px 46px}
+  .card-title{font-size:clamp(28px,8.4vw,38px)}
+  .card-wish{margin-top:13px}
+  .card-body{line-height:1.9}
+  .card-hint{display:none}
 }
 @media(pointer:coarse){.mouse-text{display:none}.touch-text{display:inline}}
 @media(prefers-reduced-motion:reduce){

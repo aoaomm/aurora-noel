@@ -8,7 +8,7 @@ import {
 import { dateCountdown, defaultPhotos, localRead, localWrite, photoStorage } from './data'
 import { defaultTrack, useSound } from './sound'
 import { HandController } from './hand'
-import { Intro } from './intro'
+import { Card } from './card'
 import { MAX_AUDIO_BYTES, MAX_AUDIO_LABEL, createShareLink, loadGift, loadGiftAudio } from './share'
 import './styles.css'
 
@@ -303,8 +303,11 @@ function Help() {
 }
 
 function App() {
-  const [intro,setIntro]=useState(true)
+  const [card,setCard]=useState(true)
   const [revealing,setRevealing]=useState(false)
+  // 3D 场景要赶在贺卡淡出之前建好，否则点击瞬间是「纸消失了 → 黑屏 → 树慢慢出现」
+  const [mounted,setMounted]=useState(false)
+  const [sceneReady,setSceneReady]=useState(false)
   const [name,setName]=useState(()=>localRead(storageKeys.name,''))
   const [message,setMessage]=useState(()=>localRead(storageKeys.message,'愿今夜的星光，落在你身旁。'))
   const [panel,setPanel]=useState(null)
@@ -338,6 +341,18 @@ function App() {
 
   useEffect(()=>{loadScene().catch(()=>{})},[])
 
+  // 贺卡先亮相，1.1 秒后（入场动画放完）悄悄在它背后把 3D 场景搭起来。
+  // 这么做是为了让「点开」那一刻是纯合成的淡出，而不是等 WebGL 初始化 + shader 编译。
+  // 有人手快、一秒内就点了，那就在 reveal 里立刻补一次，别让点击落空。
+  useEffect(()=>{
+    const timer=setTimeout(()=>setMounted(true),1100)
+    return ()=>clearTimeout(timer)
+  },[])
+  function reveal() {
+    setMounted(true)
+    setRevealing(true)
+  }
+
   useEffect(()=>{
     let cancelled=false
     const urls=photoUrls.current
@@ -367,7 +382,7 @@ function App() {
   },[])
 
   useEffect(()=>{
-    if(!revealing)return
+    if(!mounted)return
     let cancelled=false
     loadScene().then(({createWorld})=>{
       if(cancelled)return
@@ -379,13 +394,14 @@ function App() {
       }})
       world.current.photos(latest.photos)
       world.current.setMode(latest.mode)
+      setSceneReady(true)
     }).catch(error=>{
       if(cancelled)return
       console.error(error)
       setError(true)
     })
     return ()=>{cancelled=true;world.current?.dispose();world.current=null}
-  },[revealing])
+  },[mounted])
   useEffect(()=>{
     const id=new URLSearchParams(location.search).get('gift')
     if(!id)return
@@ -497,7 +513,7 @@ function App() {
     setTracking(!tracking)
   }
   const gestureLabel={idle:'静待星光',burst:'绽放',hover:'悬停'}[status]
-  return <div className="app" data-lite={lite} onPointerDownCapture={event=>{
+  return <div className="app" data-lite={lite} data-live={revealing} data-ready={sceneReady} onPointerDownCapture={event=>{
     if(!event.target.closest('[data-sound-toggle]'))sound.unlock()
   }}>
     <audio ref={sound.element} src={defaultTrack} crossOrigin="anonymous" preload="auto" loop/>
@@ -569,7 +585,8 @@ function App() {
         {panel==='help'&&<Help/>}
       </Panel>}
     </>}
-    {intro&&<Intro name={displayName} message={displayMessage} blocked={sound.blocked} onUnlock={sound.unlock} onReveal={()=>setRevealing(true)} onFinish={()=>setIntro(false)}/>} 
+    {card&&<Card name={displayName} message={displayMessage} pending={giftState==='loading'}
+      onUnlock={sound.unlock} onReveal={reveal} onFinish={()=>setCard(false)}/>}
   </div>
 }
 createRoot(document.getElementById('root')).render(<App/>)

@@ -51,9 +51,14 @@ export function useSound(level) {
     setBlocked(false)
   }
   function unlock() {
-    if(!requested.current || !element.current)return
-    if(element.current.paused)play(true)
-    else {try{connect()}catch{}}
+    const audio=element.current
+    if(!audio)return
+    // 这一步必须无条件做：好友的音乐可能还在下载，此时没有"播放意图"，
+    // 但这是页面上唯一一次真实的用户手势，不趁现在把 AudioContext 建好并 resume，
+    // 等歌下载完再 play() 就出了手势窗口，iOS/Safari 会直接拒掉，收礼人一点声音都没有。
+    try{connect()}catch{}
+    if(!requested.current || !audio.paused)return
+    play(true)
   }
   // 好友分享的音乐拿不到时退回默认曲，别让收礼人一点声音都没有
   function fallback() {
