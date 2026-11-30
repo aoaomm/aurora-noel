@@ -4,4 +4,4 @@ pages_build_output_dir = "dist"
 
 [[kv_namespaces]]
 binding = "GIFTS_KV"
-id = "e389a00e72454b1f9d40ae48b9769e32"
+id = "aae8b75718e64efc8b8f5adab5e44490"
