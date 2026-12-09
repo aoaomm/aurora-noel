@@ -1,33 +1,38 @@
 import * as T from 'three'
-import { startY } from './tree'
 
 /* 三只可以点的礼物盒。
    树身上那 600 只小礼盒是 InstancedMesh（一批 draw call 画完），没有独立身份，
-   也点不了。这三只是单独建的，摆在树前雪地的第一排：树的小礼盒撒在半径 3.15~5.4，
-   相框那圈在半径 8，中间正好空出一条带子——礼物盒站在这条缝里，既挡不住树，
-   也不会和相框抢位置。 */
+   也点不了。这三只是单独建的，和相框一样**浮在树周围那一圈上**：同一圈半径（相框 8，
+   这里 8.4~8.6 稍外一点，免得和相框抢同一个位置），各自停在不同高度，
+   上下轻轻浮、慢慢自转。
 
-const GROUND = startY - .418
+   角度刻意插在相框的空档里：默认 8 张相框的前四张排在 ±0.95 内（-0.95/-0.32/0.32/0.95），
+   所以三只礼盒站在 -.62 / .10 / .66 这三条缝上。
+   高度再整体抬到树的上半段（y 1.3~3.0）：相框占的是 -3.67~1.13 那一条，
+   礼盒压在同一个高度带里必然和相框叠在一起，错开高度带就彻底不打架了。
 
-/* 半径从 6.2 推到 7.0+、整体再放大一成半：
-   原来三只盒子正好压在树底那堆小礼盒的边沿上，轮廓和小红小绿挤在一起，
-   远看就是"地上又多了三个盒子"。挪到干净雪面、比周围小礼盒高出一头，才有陈列感。 */
+   它们不挂在 tree.root 上跟树自转：树每圈约 52 秒，跟转的话礼物有一半时间躲到树背后
+   （相框躲得起，礼物躲不起）。所以位置固定在树前这一面，只自己轻轻摆动。 */
+
 const slots = [
-  { id: 'gift-1', shape: 'tall', angle: -1.16, radius: 7.06, spin: .26, scale: 1.16 },
-  { id: 'gift-2', shape: 'hat', angle: .01, radius: 6.78, spin: -.14, scale: 1.20 },
-  { id: 'gift-3', shape: 'hex', angle: 1.10, radius: 7.24, spin: .44, scale: 1.14 },
+  { id: 'gift-1', shape: 'tall', angle: -.62, radius: 7.62, y: .20, spin: .26, scale: 1.06 },
+  { id: 'gift-2', shape: 'hat', angle: .02, radius: 7.42, y: 1.05, spin: -.14, scale: 1.08 },
+  { id: 'gift-3', shape: 'hex', angle: .66, radius: 7.66, y: .45, spin: .44, scale: 1.04 },
 ]
 
 function paper(color, lift = 0) {
   // 纸的底色都很深，纯靠灯光在夜景里会糊成一团黑。加一点同色自发光把暗部提上来，
   // 量控制得很小——再大就变成"盒子在自己发光"，雪地上会显得假。
   const base = new T.Color(color)
+  // 深色纸靠自发光把暗部提上来；浅色纸本来就不缺亮度，给同样的系数会整个人亮起来、
+  // 变成一只被打了光的纸杯，所以按亮度分两档
+  const lum = base.r * .3 + base.g * .59 + base.b * .11
   return new T.MeshPhysicalMaterial({
     color: lift ? base.clone().lerp(new T.Color('#fff3dd'), lift) : base,
     roughness: .60, metalness: .08,
     clearcoat: .38, clearcoatRoughness: .52,
     envMapIntensity: .9,
-    emissive: base.clone().multiplyScalar(.25),
+    emissive: base.clone().multiplyScalar(lum > .52 ? .10 : .25),
   })
 }
 
@@ -88,7 +93,7 @@ function tallGift(body, lid, ribbon) {
   const knot = bow(ribbon, 1.06)
   knot.position.y = height + capHeight + .01
   group.add(box, cap, waist, spine, capBand, knot)
-  return { group, footprint: 2.3, height: height + capHeight + .34, ring: [.60, .66] }
+  return { group, footprint: 2.3, height: height + capHeight + .34, hoop: .68 }
 }
 
 // 礼帽盒：矮圆柱 + 一顶更宽的盖，腰封一圈、盖沿一圈
@@ -111,7 +116,7 @@ function hatGift(body, lid, ribbon, lite) {
   const knot = bow(ribbon, .86)
   knot.position.set(0, height + .21, .06)
   group.add(barrel, cap, band, capBand, top, knot)
-  return { group, footprint: 2.4, height: height + .48, ring: [1.00, 1.06] }
+  return { group, footprint: 2.4, height: height + .48, hoop: 1.02 }
 }
 
 // 六角塔盒：六棱柱 + 六角尖顶，像一只小小的凉亭
@@ -136,7 +141,7 @@ function hexGift(body, lid, ribbon) {
   const tip = new T.Mesh(new T.SphereGeometry(.088, 12, 10), ribbon)
   tip.position.y = height + .58
   group.add(barrel, roof, bandLow, bandHigh, eave, tip)
-  return { group, footprint: 2.3, height: height + .66, ring: [.97, 1.03] }
+  return { group, footprint: 2.3, height: height + .66, hoop: 1.00 }
 }
 
 export function makeGifts(lite, reduce) {
@@ -146,10 +151,13 @@ export function makeGifts(lite, reduce) {
   const hits = []
   const list = []
   const hitMeshes = []
-  // 蓝太"玩具"了，换成紫红：雪夜这套色里本来就有紫（极光那层），紫红既能和红/绿分开，也不出戏
-  const colors = ['#8e2438', '#245f4e', '#5b2f52']
+  // 三只要互相分得开，也要和树分得开。中间那只原来是墨绿，浮到树身上之后
+  // 直接和针叶糊成一片、看着像"挂在树上"，所以换成奶油色（配金缎带就是一只礼帽盒）。
+  const colors = ['#8e2438', '#ded0b6', '#5b2f52']
   const bodies = colors.map(color => paper(color))
-  const lids = colors.map(color => paper(color, .10))
+  // 奶油色那只（礼帽盒）盖子要和盒身分开，否则整只读成一个白筒，看不出"帽盒"的形状
+  const lidTones = ['#8e2438', '#c2ae8b', '#5b2f52']
+  const lids = lidTones.map((tone, index) => paper(tone, index === 1 ? .04 : .10))
   const ribbon = ribbonMaterial()
   // 雪地上一圈呼吸的金环：这是"能点"的第一层提示，比任何贴纸都直接。
   // 刻意用不透明的纯色环（transparent:true 但 opacity 恒为 1），亮度靠 color 乘系数来做——
@@ -170,11 +178,12 @@ export function makeGifts(lite, reduce) {
   const moteMaterial = new T.MeshBasicMaterial({ color: '#fff0cd', toneMapped: false })
   const moteDummy = new T.Object3D()
   let hovered = null, opened = null
-  let radiusScale = 1, sizeScale = 1, spreadScale = 1
+  let radiusScale = 1, sizeScale = 1, spreadScale = 1, liftScale = 1
 
   slots.forEach((slot, index) => {
     const body = bodies[index % bodies.length]
-    const lid = lids[index % lids.length]
+    // 中间的礼帽盒：奶油盒身配酒红盖，宽檐才看得出来；不然整只读成一根白筒
+    const lid = index === 1 ? lids[0] : lids[index % lids.length]
     const built = slot.shape === 'tall' ? tallGift(body, lid, ribbon)
       : slot.shape === 'hat' ? hatGift(body, lid, ribbon, lite)
         : hexGift(body, lid, ribbon)
@@ -182,22 +191,23 @@ export function makeGifts(lite, reduce) {
     group.userData.giftId = slot.id
     group.rotation.y = slot.spin
 
-    // 脚下那圈金环：几何直接按各自的盒底轮廓定，不跟着盒子一起缩放
-    const [ringIn, ringOut] = built.ring
-    const ring = new T.Mesh(new T.RingGeometry(ringIn - .035, ringOut + .075, 96), ringMaterial.clone())
-    ring.rotation.x = -Math.PI / 2
-    ring.position.y = .007
+    // 绕在盒子腰上的一圈金丝：盒子浮在空中，地上那圈光环就没有落点了，
+    // 改成随身带着的一圈细环——它比盒子宽一圈、悬在腰线高度、慢慢转，
+    // 读起来是"这件东西被托着"，不会像贴在地上的光斑。
+    const ring = new T.Mesh(new T.TorusGeometry(built.hoop, .015, 8, 84), ringMaterial.clone())
+    ring.rotation.x = -Math.PI / 2 + .12
+    ring.position.y = built.height * .44
     ring.renderOrder = 1
 
     const holder = new T.Group()
-    holder.add(group)
+    holder.add(group, ring)
     // 光尘挂在 holder 上，跟着盒子一起缩放、抬升，环绕半径按盒子自身占地定
     const motes = new T.InstancedMesh(moteGeometry, moteMaterial, MOTES)
     motes.instanceMatrix.setUsage(T.DynamicDrawUsage)
     motes.frustumCulled = false
     holder.add(motes)
-    root.add(ring, holder)
-    list.push({ ...slot, index, group, holder, ring, motes, height: built.height, footprint: built.footprint, lift: 0 })
+    root.add(holder)
+    list.push({ ...slot, index, group, holder, ring, motes, height: built.height, footprint: built.footprint, lift: 0, baseY: 0 })
     group.traverse(object => {
       if (object.isMesh) {
         object.userData.giftId = slot.id
@@ -206,17 +216,14 @@ export function makeGifts(lite, reduce) {
     })
   })
 
-  root.position.y = GROUND
-
   function place() {
     for (const gift of list) {
       const radius = gift.radius * radiusScale
       const angle = gift.angle * spreadScale
       const x = Math.sin(angle) * radius, z = Math.cos(angle) * radius
-      gift.holder.position.set(x, 0, z)
+      gift.baseY = gift.y * liftScale
+      gift.holder.position.set(x, gift.baseY, z)
       gift.holder.scale.setScalar(gift.scale * sizeScale)
-      gift.ring.position.set(x, .007, z)
-      gift.ring.scale.setScalar(gift.scale * sizeScale)
     }
   }
   place()
@@ -247,13 +254,20 @@ export function makeGifts(lite, reduce) {
       // 免得画面一直在动，反而看不出"静态的是可以点的"。
       const hopTime = time - (2.0 + gift.index * .38)
       const hop = !reduce && hopTime > 0 && hopTime < .74 ? Math.sin(hopTime / .74 * Math.PI) * .27 : 0
-      gift.group.position.y = gift.lift + hop + (reduce ? 0 : Math.sin(time * .78 + gift.index * 2.1) * .014)
+      // 浮着的东西本来就该一直在动：上下起伏 + 一点侧倾，幅度小，但静止和悬浮的区别全靠它
+      const drift = reduce ? 0 : Math.sin(time * .62 + gift.index * 1.9) * .085
+      gift.group.position.y = gift.lift + hop + drift
       gift.group.scale.setScalar(T.MathUtils.damp(gift.group.scale.x, scale, 8, dt))
       const spin = gift.spin + (active ? .34 : near ? .16 : 0) * (1 + Math.sin(time * .9 + gift.index) * .3)
       gift.group.rotation.y = T.MathUtils.damp(gift.group.rotation.y, spin, 4.2, dt)
+      if (!reduce) {
+        gift.group.rotation.z = Math.sin(time * .47 + gift.index * 1.3) * .035
+        gift.group.rotation.x = Math.cos(time * .39 + gift.index * 2.6) * .028
+      }
 
-      const ringScale = gift.scale * sizeScale * (1 + .045 * pulse)
-      gift.ring.scale.setScalar(ringScale)
+      // 环挂在 holder 上，尺寸已经跟着 holder 缩放过了，这里只加呼吸和自转
+      gift.ring.scale.setScalar(1 + .03 * pulse)
+      if (!reduce) gift.ring.rotation.z += dt * .42
       // 指到哪只，哪只脚下的环就烧起来：位置反馈比放大更早被眼睛抓到
       const glow = near ? 1 : active ? .8 : .34 + .66 * pulse
       gift.ring.material.color.copy(ringColor).multiplyScalar(glow)
@@ -300,14 +314,18 @@ export function makeGifts(lite, reduce) {
     open(id) { opened = id || null },
     // 窄屏机位更远，同样的世界尺寸会显得小一圈；把盒子往里收一点、放大一点补回来
     resize(narrow) {
-      const nextRadius = narrow ? .86 : 1
-      const nextSize = narrow ? 1.10 : 1
-      // 竖屏的横向视角只有 19° 左右，方位角要一起压，不然最外侧那只直接被挤出屏幕
-      const nextSpread = narrow ? .60 : 1
-      if (nextRadius === radiusScale && nextSize === sizeScale && nextSpread === spreadScale) return
+      // 跟着相框那一圈的窄屏比例走：半径 ×.62、高度 ×.70。
+      // 竖屏水平半视角只有 9.5° 左右，不缩环的话最外侧那只直接飞到画面外。
+      // 窄屏只缩半径、不动方位：半径和方位一起压的话三只会在中间挤成一团，标签也叠在一起
+      const nextRadius = narrow ? .64 : 1
+      const nextSize = narrow ? 1.00 : 1
+      const nextSpread = narrow ? 1 : 1
+      const nextLift = narrow ? .70 : 1
+      if (nextRadius === radiusScale && nextSize === sizeScale && nextSpread === spreadScale && nextLift === liftScale) return
       radiusScale = nextRadius
       sizeScale = nextSize
       spreadScale = nextSpread
+      liftScale = nextLift
       place()
     },
     dispose() {
