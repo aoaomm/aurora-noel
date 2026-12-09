@@ -300,3 +300,50 @@ button svg{flex:none}
 .lightbox p{margin:0;font-size:12px;letter-spacing:.05em;color:#c1d3d2}
 .lightbox-close{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;width:38px;height:38px;
   display:grid;place-items:center;border:1px solid #ffffff40;border-radius:50%;background:#091721cc;color:#fff0d7;cursor:pointer}
+
+/* ---------- 礼物卡片（点开雪地上的礼盒后弹出来的那张） ----------
+   和开场贺卡同一套纸：暖白纸底 + 细线 + 字号对比，不放任何装饰图形。
+   版式从上到下就三件事：一张图、礼物名、取件码——顺序不能变，取件码必须落在最后一行。 */
+.gift-layer{position:absolute;z-index:24;inset:0;display:grid;place-items:center;
+  padding:max(22px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 40%,#04121fa8,#030b14d9 60%,#020810f5);
+  backdrop-filter:blur(9px);animation:gift-fade .4s ease both}
+/* 宽度同时受三样东西约束：桌面别太宽、窄屏按视口收、矮屏（横屏手机）按高度收——
+   最后那一条是保证整张卡连取件码一起塞进 390 高的小屏，而不是让图把下半截顶出去 */
+.gift-sheet{position:relative;display:flex;flex-direction:column;width:min(348px,86vw,calc(100dvh - 206px));
+  border-radius:2px;overflow:hidden;color:#4c463a;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E"),radial-gradient(126% 96% at 50% -4%,#fdf9f0 0%,#f8f1e2 48%,#efe4cd 100%);
+  box-shadow:0 34px 74px -26px #020a12e6,0 8px 22px -12px #020a12b8,0 1px 0 #ffffffb3 inset;
+  animation:gift-drop .58s cubic-bezier(.19,.75,.28,1) backwards}
+.gift-photo{position:relative;flex:0 0 auto;width:100%;aspect-ratio:1/1;overflow:hidden;background:#0b1a26}
+.gift-photo img{display:block;width:100%;height:100%;object-fit:cover}
+/* 图内缩一圈细白线：纸卡贴图不留白边会显得像是裁坏了 */
+.gift-photo::after{content:"";position:absolute;inset:9px;border:1px solid #ffffff26;pointer-events:none}
+.gift-photo::before{content:"";position:absolute;inset:0;pointer-events:none;
+  box-shadow:inset 0 -22px 30px -22px #06202edd}
+.gift-body{position:relative;display:flex;flex-direction:column;align-items:center;padding:15px 20px 14px;text-align:center}
+.gift-kicker{font-size:8.5px;font-weight:600;letter-spacing:.4em;text-indent:.4em;text-transform:uppercase;color:#a08a63}
+.gift-body h2{margin:5px 0 0;font:600 clamp(21px,5.6vw,26px)/1.2 var(--serif);letter-spacing:.035em;color:#22312c}
+.gift-rule{display:flex;align-items:center;gap:9px;width:min(160px,64%);margin:9px 0 0}
+.gift-rule::before,.gift-rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#a98f6252)}
+.gift-rule::after{background:linear-gradient(270deg,transparent,#a98f6252)}
+.gift-rule i{width:3px;height:3px;transform:rotate(45deg);border:1px solid #a98f6299}
+/* 取件码做成票券那条虚线：它是这张卡唯一要被人抄走的东西，得自己站成一块 */
+.gift-code{display:flex;align-items:center;gap:9px;width:100%;margin-top:12px;padding:8px 9px;
+  border:1px dashed #b0986a80;border-radius:4px;background:#ece0c670}
+.gift-code-label{flex:none;font-size:9px;letter-spacing:.18em;color:#8f7c58}
+.gift-code strong{flex:1;text-align:left;font:600 16px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  letter-spacing:.1em;color:#2b3a34;white-space:nowrap}
+.gift-copy{flex:none;display:grid;place-items:center;width:25px;height:25px;border:1px solid #a98f6259;
+  border-radius:4px;background:#fbf5e8;color:#6d5c3d;transition:background .2s,border-color .2s}
+.gift-copy:hover{background:#fffaf0;border-color:#a98f62a8}
+.gift-tip{margin:8px 0 0;font-size:9px;letter-spacing:.16em;color:#a8957299}
+.gift-close{position:absolute;top:9px;right:9px;z-index:3;display:grid;place-items:center;width:29px;height:29px;
+  border:1px solid #ffffff33;border-radius:50%;background:#07131fb0;color:#f7e8cc;backdrop-filter:blur(6px)}
+.gift-close:hover{background:#0d2030d9;border-color:#ffffff5c}
+@keyframes gift-fade{from{opacity:0}to{opacity:1}}
+@keyframes gift-drop{from{opacity:0;transform:translateY(18px) scale(.955)}to{opacity:1;transform:none}}
+@media(max-width:759px){
+  .gift-body{padding:13px 15px 12px}
+  .gift-code strong{font-size:15px}
+}

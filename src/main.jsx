@@ -5,7 +5,7 @@ import {
   Loader2, Mouse, Music2, Pause, PenLine, Play, Settings2, Share2, Snowflake, Sparkles, Trash2,
   TreePine, Upload, X,
 } from 'lucide-react'
-import { dateCountdown, defaultPhotos, localRead, localWrite, photoStorage } from './data'
+import { dateCountdown, defaultGifts, defaultPhotos, localRead, localWrite, photoStorage } from './data'
 import { defaultTrack, useSound } from './sound'
 import { HandController } from './hand'
 import { Card } from './card'
@@ -297,8 +297,46 @@ function Help() {
   return <div className="help-list">
     <p><Mouse size={19}/><span><strong>旋转和缩放</strong>拖动画面旋转，滚轮或双指缩放。</span></p>
     <p><Sparkles size={19}/><span><strong>星光绽放</strong>按住画面让星光散开，松手后回到树上。</span></p>
+    <p><Gift size={19}/><span><strong>打开礼盒</strong>树前雪地上摆着三只礼盒，点一下会弹出一张卡片。</span></p>
     <p><Images size={19}/><span><strong>查看照片</strong>悬停或轻点相框可翻转拉近。用拇指和食指捏合可抓住照片，分开手指可放回。</span></p>
     <p><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，用食指移动光标，张开手掌或捏合绽放星光。</span></p>
+  </div>
+}
+
+/* 点开礼盒后弹出来的那张卡片：上面一张图、下面礼物名、最下面是取件码。
+   纸张、细线、字号对比跟开场贺卡是同一套语言，只是比例改成竖长的"取件卡"。 */
+function GiftCard({ item, close }) {
+  const [copied,setCopied]=useState(false)
+  useEffect(()=>{
+    const onKey=event=>{if(event.key==='Escape')close()}
+    window.addEventListener('keydown',onKey)
+    return ()=>window.removeEventListener('keydown',onKey)
+  },[close])
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(item.code)
+      setCopied(true)
+      setTimeout(()=>setCopied(false),1800)
+    } catch {}
+  }
+  return <div className="gift-layer" role="dialog" aria-modal="true" aria-label={'礼物：'+item.name} onClick={close}>
+    <div className="gift-sheet" onClick={event=>event.stopPropagation()}>
+      <button type="button" className="gift-close" aria-label="收起卡片" onClick={close}><X size={17}/></button>
+      <div className="gift-photo"><img src={item.image} alt={item.name}/></div>
+      <div className="gift-body">
+        <span className="gift-kicker">A gift for you</span>
+        <h2>{item.name}</h2>
+        <span className="gift-rule" aria-hidden="true"><i/></span>
+        <div className="gift-code">
+          <span className="gift-code-label">取件码</span>
+          <strong>{item.code}</strong>
+          <button type="button" className="gift-copy" aria-label="复制取件码" onClick={copyCode}>
+            {copied?<Check size={14}/>:<Copy size={14}/>}
+          </button>
+        </div>
+        <p className="gift-tip">轻触空白处或按 Esc 收起</p>
+      </div>
+    </div>
   </div>
 }
 
@@ -324,8 +362,15 @@ function App() {
   const [notice,setNotice]=useState('')
   const [gift,setGift]=useState(null)
   const [giftState,setGiftState]=useState('idle')
+  const [gifts]=useState(defaultGifts)
+  const [openGift,setOpenGift]=useState(null)
   const [audioPhase,setAudioPhase]=useState('idle')
-  const view=useRef(null), world=useRef(null), hand=useRef(emptyHand), audio=useRef(0), photoUrls=useRef(new Set())
+  const view=useRef(null), world=useRef(null), hand=useRef(emptyHand), audio=useRef(0), photoUrls=useRef(new Set()), openGiftRef=useRef(null)
+  // 3D 那侧只认 id，卡片内容留在这边：回调走 ref，避免 createWorld 抓到旧的闭包
+  openGiftRef.current=id=>{
+    const found=gifts.find(item=>item.id===id)
+    if(found)setOpenGift(found)
+  }
   const sound=useSound(audio)
   const giftActive=Boolean(gift)
   const displayName=giftActive?gift.name:name
@@ -387,7 +432,7 @@ function App() {
     loadScene().then(({createWorld})=>{
       if(cancelled)return
       const latest=sceneSettings.current
-      world.current=createWorld(view.current,{lite,config:latest.settings,hand,audio,onStatus:setStatus,onDegraded:()=>{
+      world.current=createWorld(view.current,{lite,config:latest.settings,hand,audio,onStatus:setStatus,onGift:id=>openGiftRef.current?.(id),onDegraded:()=>{
         setAuto(true)
         setSettings(current=>current.particles<=2500?current:{...current,
           particles:2500,boxes:Math.min(current.boxes,120),bells:Math.min(current.bells,120)})
@@ -450,6 +495,7 @@ function App() {
   },[])
   useEffect(()=>{world.current?.config(settings)},[settings])
   useEffect(()=>{world.current?.setMode(mode)},[mode])
+  useEffect(()=>{world.current?.gift(openGift?.id||null)},[openGift])
   useEffect(()=>{world.current?.photos(photos)},[defaults,removed,uploads,gift])
 
   async function uploadPhotos(files) {
@@ -568,6 +614,8 @@ function App() {
           <span><Mouse size={15}/><span className="mouse-text">拖动旋转 · 滚轮缩放</span><span className="touch-text">拖动旋转 · 双指缩放</span></span>
           <i/>
           <span><Sparkles size={15}/>按住绽放</span>
+          <i/>
+          <span><Gift size={15}/>点礼盒</span>
         </div>
         <button className="help-button" onClick={()=>setPanel('help')}><CircleHelp size={17}/><span>操作指南</span></button>
       </footer>
@@ -587,6 +635,7 @@ function App() {
     </>}
     {card&&<Card name={displayName} message={displayMessage} pending={giftState==='loading'}
       onUnlock={sound.unlock} onReveal={reveal} onFinish={()=>setCard(false)}/>}
+    {openGift&&<GiftCard item={openGift} close={()=>setOpenGift(null)}/>}
   </div>
 }
 createRoot(document.getElementById('root')).render(<App/>)

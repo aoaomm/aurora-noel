@@ -9,6 +9,7 @@ import { makeSky } from './sky'
 import { random } from './random'
 import { makeTree, startY } from './tree'
 import { makeGallery } from './gallery'
+import { makeGifts } from './gifts'
 
 const TAU=Math.PI*2
 const fit=(a,b,speed,dt)=>T.MathUtils.damp(a,b,speed,dt)
@@ -230,7 +231,7 @@ function glints(lite) {
 }
 
 export function createWorld(element, options) {
-  const { lite, config, hand, audio, onStatus, onDegraded }=options
+  const { lite, config, hand, audio, onStatus, onDegraded, onGift }=options
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer=new T.WebGLRenderer({alpha:false,antialias:lite,powerPreference:'high-performance', preserveDrawingBuffer:false})
   renderer.autoClear=false
@@ -256,10 +257,12 @@ export function createWorld(element, options) {
   const tree=makeTree(lite,config)
   const gallery=makeGallery(reduce,renderer)
   tree.root.add(gallery.root)
+  // 礼物盒挂在场景根上而不是 tree.root 上：树会慢慢自转，礼物盒是摆在雪地里的，不该跟着转
+  const giftBoxes=makeGifts(lite,reduce)
   const snow=snowfall(lite)
   const field=ground()
   const fieldGlints=glints(lite)
-  scene.add(tree.root,snow,field.group,fieldGlints)
+  scene.add(tree.root,snow,field.group,fieldGlints,giftBoxes.root)
   // 地面反照率上来了：半球光的"地面色"要跟着提亮，否则树底会挂在白雪上一片死黑
   // 顺带偏暖一点——雪面把树上的灯反上来，枝条底部是暖的
   scene.add(new T.HemisphereLight('#b0e2f4','#9c9080',1.18))
@@ -291,6 +294,7 @@ export function createWorld(element, options) {
   let mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstWidth=1, status='', disposed=false, degraded=false
   const mouse={x:0,y:0,active:false,pinch:false}
   let activePointer=null
+  let giftPress=null
   const surface=renderer.domElement
   function coordinates(event) {
     const rect=surface.getBoundingClientRect()
@@ -303,6 +307,12 @@ export function createWorld(element, options) {
     if(event.button!==0 || activePointer!==null)return
     activePointer=event.pointerId
     coordinates(event)
+    // 按在礼物盒上时先不启动"星光绽放"：不然每点一次礼盒，树都先炸开半下再收回去
+    const hit=giftBoxes.pick(camera,mouse.x,mouse.y)
+    if(hit) {
+      giftPress={id:hit,at:performance.now(),x:event.clientX,y:event.clientY}
+      return
+    }
     if(event.pointerType==='touch' && gallery.tap(camera,mouse.x,mouse.y)) {
       mouse.active=false
       return
@@ -313,10 +323,17 @@ export function createWorld(element, options) {
     if(event.pointerId!==activePointer)return
     activePointer=null
     mouse.pinch=false
+    if(giftPress) {
+      // 松手时既没超时、也没移开，才算"点了一下"；拖着转视角时松手不该顺手弹卡片
+      const quick=performance.now()-giftPress.at<520
+      const still=Math.hypot((event.clientX||0)-giftPress.x,(event.clientY||0)-giftPress.y)<10
+      if(quick && still && event.type!=='pointercancel') onGift?.(giftPress.id)
+      giftPress=null
+    }
     if(event.pointerType==='touch' || event.type==='pointercancel')mouse.active=false
   }
   const leave=()=>{ mouse.active=false }
-  const blur=()=>{ activePointer=null; mouse.active=false; mouse.pinch=false }
+  const blur=()=>{ activePointer=null; mouse.active=false; mouse.pinch=false; giftPress=null }
   surface.addEventListener('pointermove',coordinates)
   surface.addEventListener('pointerleave',leave)
   surface.addEventListener('pointerdown',down)
@@ -336,6 +353,7 @@ export function createWorld(element, options) {
     camera.aspect=ratio
     scene.fog.near=mobile?45:37
     gallery.resize(mobile)
+    giftBoxes.resize(mobile)
     if(!initialPosition) {
       // 窄屏别退太远：树只占一半画高，下面会空出一大片死地
       camera.position.set(0,3.45,mobile?Math.min(38,Math.max(33,18.2/ratio)):29.5)
@@ -409,8 +427,9 @@ export function createWorld(element, options) {
     field.snow.material.uniforms.lift.value=Math.min(1,Math.max(0,-sky.uniforms.panY.value/.55))
     field.ringMaterial.opacity=.10+Math.sin(time*.8)*.035
     const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y)
-    const next=burst?'burst':hovered?'hover':'idle'
-    if(next!==status){status=next;onStatus(next);surface.style.cursor=burst?'grabbing':hovered?'pointer':'grab'}
+    const overGift=giftBoxes.frame(camera,control,time,dt)
+    const next=burst?'burst':(hovered||overGift)?'hover':'idle'
+    if(next!==status){status=next;onStatus(next);surface.style.cursor=burst?'grabbing':(hovered||overGift)?'pointer':'grab'}
     if(composer)composer.render(dt)
     else {worldPass.renderToScreen=true;worldPass.render(renderer,null,null)}
   }
@@ -421,6 +440,7 @@ export function createWorld(element, options) {
   return {
     config: tree.update,
     photos: gallery.update,
+    gift(id){ giftBoxes.open(id) },
     setMode(next){ mode=next },
     degrade,
     dispose(){
@@ -435,6 +455,7 @@ export function createWorld(element, options) {
       window.removeEventListener('pointercancel',up)
       window.removeEventListener('blur',blur)
       gallery.dispose()
+      giftBoxes.dispose()
       sky.dispose()
       environment.dispose()
       scene.traverse(object=>{
