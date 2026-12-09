@@ -498,6 +498,11 @@ function App() {
   useEffect(()=>{world.current?.config(settings)},[settings])
   useEffect(()=>{world.current?.setMode(mode)},[mode])
   useEffect(()=>{world.current?.gift(openGift?.id||null)},[openGift])
+  // 三张礼物图提前暖好：卡片是弹出才挂 <img> 的，不预载的话点开那一下图还没到，
+  // 纸卡上会先露出一块空的深色底
+  useEffect(()=>{
+    for(const item of gifts){ const image=new Image(); image.src=item.image }
+  },[gifts])
   useEffect(()=>{world.current?.photos(photos)},[defaults,removed,uploads,gift])
 
   async function uploadPhotos(files) {
