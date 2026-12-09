@@ -348,3 +348,30 @@ button svg{flex:none}
   .gift-body{padding:13px 15px 12px}
   .gift-code strong{font-size:15px}
 }
+
+/* ---------- 礼盒上那行“轻点” ----------
+   它挂在 3D 锚点上（每帧由 scene.js 改 transform），所以只是定位用绝对坐标，
+   动画不能碰 transform，只能用 filter 呼吸。 */
+.gift-hint{position:absolute;left:0;top:0;pointer-events:none;opacity:0;
+  padding:4px 11px 5px;border:1px solid #ffbe7ac9;border-radius:100px;
+  background:linear-gradient(#1d2f3eeb,#0b1a26f2);color:#ffe8c4;
+  font-size:11.5px;line-height:1.45;letter-spacing:.16em;text-indent:.16em;
+  white-space:nowrap;backdrop-filter:blur(6px);
+  box-shadow:0 4px 18px #04101d99,0 0 0 3px #ff9a3422,inset 0 1px 0 #ffffff1f;
+  transition:opacity .55s ease;will-change:transform}
+.gift-hint[data-on="1"]{opacity:1;animation:gift-hint-breathe 2.2s ease-in-out infinite}
+.gift-hint::before{content:"轻点拆开"}
+@media(hover:hover) and (pointer:fine){.gift-hint::before{content:"点击拆开"}}
+/* 小尖角指向盒子：没有它，标签容易被读成画面上的一条装饰线 */
+.gift-hint::after{content:"";position:absolute;left:50%;bottom:-4px;width:7px;height:7px;
+  transform:translateX(-50%) rotate(45deg);background:#0d1b28f2;
+  border-right:1px solid #ffbe7ac9;border-bottom:1px solid #ffbe7ac9}
+/* 从尖角再垂一段细线落到盒顶：三只盒子离镜头远近不一，光靠"在附近"读不出对应关系 */
+.gift-hint i{position:absolute;left:50%;top:100%;width:1px;height:14px;
+  margin-top:2px;background:linear-gradient(#ffbe7a99,#ffbe7a00)}
+@keyframes gift-hint-breathe{0%,100%{filter:brightness(1.05)}50%{filter:brightness(.78)}}
+/* 指到哪只盒子，哪一个标签就点亮——和脚下烧起来的金环是同一件事 */
+.gift-hint[data-hot="1"]{animation:none;opacity:1;
+  border-color:#ffcf9b;color:#fff8ec;
+  background:linear-gradient(#2c455a,#12222f);
+  box-shadow:0 5px 22px #04101dcc,0 0 0 3px #ff9a3433,inset 0 1px 0 #ffffff2e}

@@ -280,6 +280,18 @@ export function createWorld(element, options) {
   scene.environmentIntensity=.39
   studio.dispose()
   generator.dispose()
+  // 盒子顶上那行"轻点"：DOM 做比在 3D 里画字省事得多，字体也更清楚。
+  // 每帧只改 transform，状态变化才改 dataset（CSS 负责淡入淡出）。
+  const giftHints=[]
+  for(let i=0;i<giftBoxes.count;i++){
+    const el=document.createElement('div')
+    el.className='gift-hint'
+    el.setAttribute('aria-hidden','true')
+    el.appendChild(document.createElement('i'))
+    element.appendChild(el)
+    giftHints.push(el)
+  }
+  let uiClock=0
   const worldPass=new WorldPass(sky,scene,camera)
   const composer=lite?null:new EffectComposer(renderer)
   // 阈值抬高：白雪本身亮度就够过阈值，不抬的话整片地会被 bloom 糊上一层白雾，
@@ -342,6 +354,7 @@ export function createWorld(element, options) {
   window.addEventListener('blur',blur)
   function resize() {
     const w=element.clientWidth,h=element.clientHeight
+    viewW=w; viewH=h
     if(!w||!h)return
     const mobile=w<760, ratio=w/h
     burstWidth=T.MathUtils.clamp(ratio*.81,.43,1)
@@ -364,6 +377,7 @@ export function createWorld(element, options) {
     camera.updateProjectionMatrix()
     controls.update()
   }
+  let viewW=0, viewH=0
   const observer=new ResizeObserver(resize)
   observer.observe(element)
   resize()
@@ -427,7 +441,24 @@ export function createWorld(element, options) {
     field.snow.material.uniforms.lift.value=Math.min(1,Math.max(0,-sky.uniforms.panY.value/.55))
     field.ringMaterial.opacity=.10+Math.sin(time*.8)*.035
     const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y)
-    const overGift=giftBoxes.frame(camera,control,time,dt)
+    const giftFrame=giftBoxes.frame(camera,control,time,dt)
+    const overGift=giftFrame.over
+    // 标签等 2.6 秒再出来：先让人看一眼树，再提示礼盒。reduce 模式下 time 不推进，
+    // 所以这里用自己累加的 uiClock，不然"减少动效"的用户永远看不到提示。
+    uiClock+=dt
+    // 卡片开着的时候标签收起来（不然会浮在卡片边上），关掉就回来——
+    // 第一次点完就永久收掉的话，另外两只盒子她可能就不知道也能点。
+    const ready=uiClock>2.6 && !giftFrame.open
+    for(let i=0;i<giftHints.length;i++){
+      const anchor=giftFrame.anchors[i], el=giftHints[i]
+      const on=Boolean(anchor?.on) && ready
+      const flag=on?'1':'0'
+      if(el.dataset.on!==flag)el.dataset.on=flag
+      // 被指到的那只，标签也换一身亮色，和脚下烧起来的环对上
+      const hotFlag=giftFrame.hot===i?'1':'0'
+      if(el.dataset.hot!==hotFlag)el.dataset.hot=hotFlag
+      if(on)el.style.transform=`translate3d(${((anchor.x*.5+.5)*viewW).toFixed(1)}px,${((-.5*anchor.y+.5)*viewH).toFixed(1)}px,0) translate(-50%,-100%)`
+    }
     const next=burst?'burst':(hovered||overGift)?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=burst?'grabbing':(hovered||overGift)?'pointer':'grab'}
     if(composer)composer.render(dt)
@@ -454,6 +485,7 @@ export function createWorld(element, options) {
       window.removeEventListener('pointerup',up)
       window.removeEventListener('pointercancel',up)
       window.removeEventListener('blur',blur)
+      for(const el of giftHints)el.remove()
       gallery.dispose()
       giftBoxes.dispose()
       sky.dispose()

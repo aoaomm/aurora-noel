@@ -9,10 +9,13 @@ import { startY } from './tree'
 
 const GROUND = startY - .418
 
+/* 半径从 6.2 推到 7.0+、整体再放大一成半：
+   原来三只盒子正好压在树底那堆小礼盒的边沿上，轮廓和小红小绿挤在一起，
+   远看就是"地上又多了三个盒子"。挪到干净雪面、比周围小礼盒高出一头，才有陈列感。 */
 const slots = [
-  { id: 'gift-1', shape: 'tall', angle: -.66, radius: 6.20, spin: .26, scale: 1.00 },
-  { id: 'gift-2', shape: 'hat', angle: .07, radius: 5.98, spin: -.14, scale: 1.04 },
-  { id: 'gift-3', shape: 'hex', angle: .62, radius: 6.42, spin: .44, scale: 1.00 },
+  { id: 'gift-1', shape: 'tall', angle: -1.16, radius: 7.06, spin: .26, scale: 1.16 },
+  { id: 'gift-2', shape: 'hat', angle: .01, radius: 6.78, spin: -.14, scale: 1.20 },
+  { id: 'gift-3', shape: 'hex', angle: .80, radius: 7.24, spin: .44, scale: 1.14 },
 ]
 
 function paper(color, lift = 0) {
@@ -24,7 +27,7 @@ function paper(color, lift = 0) {
     roughness: .60, metalness: .08,
     clearcoat: .38, clearcoatRoughness: .52,
     envMapIntensity: .9,
-    emissive: base.clone().multiplyScalar(.20),
+    emissive: base.clone().multiplyScalar(.25),
   })
 }
 
@@ -85,7 +88,7 @@ function tallGift(body, lid, ribbon) {
   const knot = bow(ribbon, 1.06)
   knot.position.y = height + capHeight + .01
   group.add(box, cap, waist, spine, capBand, knot)
-  return { group, footprint: 2.3 }
+  return { group, footprint: 2.3, height: height + capHeight + .34, ring: [.60, .66] }
 }
 
 // 礼帽盒：矮圆柱 + 一顶更宽的盖，腰封一圈、盖沿一圈
@@ -108,7 +111,7 @@ function hatGift(body, lid, ribbon, lite) {
   const knot = bow(ribbon, .86)
   knot.position.set(0, height + .21, .06)
   group.add(barrel, cap, band, capBand, top, knot)
-  return { group, footprint: 2.4 }
+  return { group, footprint: 2.4, height: height + .48, ring: [1.00, 1.06] }
 }
 
 // 六角塔盒：六棱柱 + 六角尖顶，像一只小小的凉亭
@@ -133,7 +136,7 @@ function hexGift(body, lid, ribbon) {
   const tip = new T.Mesh(new T.SphereGeometry(.088, 12, 10), ribbon)
   tip.position.y = height + .58
   group.add(barrel, roof, bandLow, bandHigh, eave, tip)
-  return { group, footprint: 2.3 }
+  return { group, footprint: 2.3, height: height + .66, ring: [.97, 1.03] }
 }
 
 export function makeGifts(lite, reduce) {
@@ -148,8 +151,26 @@ export function makeGifts(lite, reduce) {
   const bodies = colors.map(color => paper(color))
   const lids = colors.map(color => paper(color, .10))
   const ribbon = ribbonMaterial()
+  // 雪地上一圈呼吸的金环：这是"能点"的第一层提示，比任何贴纸都直接。
+  // 刻意用不透明的纯色环（transparent:true 但 opacity 恒为 1），亮度靠 color 乘系数来做——
+  // 这一层压在世界坐标雪面上，alpha 一低于 1 就会被整块吃掉。
+  // 颜色取偏橙的琥珀而不用浅金：雪是低饱和的冷白，同明度的浅金会糊进去，靠饱和度才分得开。
+  const ringColor = new T.Color('#ff9a34')
+  const ringMaterial = new T.MeshBasicMaterial({
+    color: ringColor.clone(), transparent: true, opacity: 1,
+    depthWrite: false, side: T.DoubleSide, toneMapped: false,
+  })
+  const anchors = slots.map(() => ({ x: 0, y: 0, on: false }))
+  const worldPos = new T.Vector3()
+  // 盒子周围绕着浮的暖光尘：这是"这盒子有点特别"最直接的暗示。
+  // 用不透明的实心小球 + 缩放做闪烁，不用带 alpha 的点精灵/贴片——
+  // 这一带压在雪地那层上，alpha 小于 1 的片元会被整块吃掉（踩过的坑）。
+  const MOTES = 9
+  const moteGeometry = new T.SphereGeometry(.072, 7, 6)
+  const moteMaterial = new T.MeshBasicMaterial({ color: '#fff0cd', toneMapped: false })
+  const moteDummy = new T.Object3D()
   let hovered = null, opened = null
-  let radiusScale = 1, sizeScale = 1
+  let radiusScale = 1, sizeScale = 1, spreadScale = 1
 
   slots.forEach((slot, index) => {
     const body = bodies[index % bodies.length]
@@ -161,10 +182,22 @@ export function makeGifts(lite, reduce) {
     group.userData.giftId = slot.id
     group.rotation.y = slot.spin
 
+    // 脚下那圈金环：几何直接按各自的盒底轮廓定，不跟着盒子一起缩放
+    const [ringIn, ringOut] = built.ring
+    const ring = new T.Mesh(new T.RingGeometry(ringIn - .035, ringOut + .075, 96), ringMaterial.clone())
+    ring.rotation.x = -Math.PI / 2
+    ring.position.y = .007
+    ring.renderOrder = 1
+
     const holder = new T.Group()
     holder.add(group)
-    root.add(holder)
-    list.push({ ...slot, index, group, holder, lift: 0 })
+    // 光尘挂在 holder 上，跟着盒子一起缩放、抬升，环绕半径按盒子自身占地定
+    const motes = new T.InstancedMesh(moteGeometry, moteMaterial, MOTES)
+    motes.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    motes.frustumCulled = false
+    holder.add(motes)
+    root.add(ring, holder)
+    list.push({ ...slot, index, group, holder, ring, motes, height: built.height, footprint: built.footprint, lift: 0 })
     group.traverse(object => {
       if (object.isMesh) {
         object.userData.giftId = slot.id
@@ -178,8 +211,12 @@ export function makeGifts(lite, reduce) {
   function place() {
     for (const gift of list) {
       const radius = gift.radius * radiusScale
-      gift.holder.position.set(Math.sin(gift.angle) * radius, 0, Math.cos(gift.angle) * radius)
+      const angle = gift.angle * spreadScale
+      const x = Math.sin(angle) * radius, z = Math.cos(angle) * radius
+      gift.holder.position.set(x, 0, z)
       gift.holder.scale.setScalar(gift.scale * sizeScale)
+      gift.ring.position.set(x, .007, z)
+      gift.ring.scale.setScalar(gift.scale * sizeScale)
     }
   }
   place()
@@ -195,37 +232,93 @@ export function makeGifts(lite, reduce) {
   function frame(camera, input, time, dt) {
     const canHover = input?.active && !opened
     hovered = canHover ? pick(camera, input.x, input.y) : null
+    // 金环整体一个呼吸：三只同步，读起来是"这一排礼盒在等你"，而不是三个各自乱闪
+    const pulse = .5 + .5 * Math.sin(time * 1.45)
+    ribbon.emissive.setRGB(.07 + .19 * pulse, .045 + .11 * pulse, .008 + .022 * pulse)
+
     for (const gift of list) {
       const active = gift.id === opened
       const near = gift.id === hovered && !active
-      const lift = active ? .34 : near ? .15 : 0
-      const scale = active ? 1.09 : near ? 1.055 : 1
-      // 悬停时盒子抬一点、轻轻转一点：这是"可以点"的唯一提示，动作要小但要看得见
+      const lift = active ? .34 : near ? .21 : 0
+      const scale = active ? 1.09 : near ? 1.075 : 1
+      // 悬停时盒子抬一点、轻轻转一点
       gift.lift = T.MathUtils.damp(gift.lift, lift, 6.5, dt)
-      gift.group.position.y = gift.lift + (reduce ? 0 : Math.sin(time * .78 + gift.index * 2.1) * .014)
+      // 进场招呼：三只依次弹一下，像在招手。只弹这一轮，之后安静，
+      // 免得画面一直在动，反而看不出"静态的是可以点的"。
+      const hopTime = time - (2.0 + gift.index * .38)
+      const hop = !reduce && hopTime > 0 && hopTime < .74 ? Math.sin(hopTime / .74 * Math.PI) * .27 : 0
+      gift.group.position.y = gift.lift + hop + (reduce ? 0 : Math.sin(time * .78 + gift.index * 2.1) * .014)
       gift.group.scale.setScalar(T.MathUtils.damp(gift.group.scale.x, scale, 8, dt))
       const spin = gift.spin + (active ? .34 : near ? .16 : 0) * (1 + Math.sin(time * .9 + gift.index) * .3)
       gift.group.rotation.y = T.MathUtils.damp(gift.group.rotation.y, spin, 4.2, dt)
+
+      const ringScale = gift.scale * sizeScale * (1 + .045 * pulse)
+      gift.ring.scale.setScalar(ringScale)
+      // 指到哪只，哪只脚下的环就烧起来：位置反馈比放大更早被眼睛抓到
+      const glow = near ? 1 : active ? .8 : .34 + .66 * pulse
+      gift.ring.material.color.copy(ringColor).multiplyScalar(glow)
+
+      // 光尘：绕着盒子慢慢转圈 + 一路上浮，首尾用缩放淡入淡出
+      for (let m = 0; m < MOTES; m++) {
+        const seed = m * 1.73 + gift.index * 2.4
+        const rise = reduce ? (m + .5) / MOTES : (time * .19 + m / MOTES + seed * .07) % 1
+        const angle = seed + (reduce ? 0 : time * .42)
+        const spread = gift.footprint * .30 + .07 * Math.sin(time * .8 + m)
+        moteDummy.position.set(
+          Math.cos(angle) * spread,
+          .16 + rise * (gift.height * .92),
+          Math.sin(angle) * spread,
+        )
+        const fade = Math.sin(Math.PI * rise)
+        moteDummy.scale.setScalar(Math.pow(fade, 1.3) * (reduce ? .7 : .95))
+        moteDummy.updateMatrix()
+        gift.motes.setMatrixAt(m, moteDummy.matrix)
+      }
+      gift.motes.instanceMatrix.needsUpdate = true
     }
-    return Boolean(hovered)
+
+    // 把每只盒子顶上那个点投到屏幕，交给 DOM 去摆"轻点"标签
+    root.updateMatrixWorld(true)
+    for (let i = 0; i < list.length; i++) {
+      const gift = list[i], anchor = anchors[i]
+      worldPos.copy(gift.holder.position)
+      worldPos.y += (gift.height + .18) * gift.holder.scale.y + gift.group.position.y
+      worldPos.applyMatrix4(root.matrixWorld)
+      worldPos.project(camera)
+      anchor.x = worldPos.x
+      anchor.y = worldPos.y
+      anchor.on = worldPos.z < 1 && Math.abs(worldPos.x) < 1.04 && Math.abs(worldPos.y) < 1.04
+    }
+
+    const hot = hovered ? list.findIndex(gift => gift.id === hovered) : -1
+    return { over: Boolean(hovered), anchors, hot, open: Boolean(opened) }
   }
 
   return {
     root, frame, pick,
+    count: slots.length,
     open(id) { opened = id || null },
     // 窄屏机位更远，同样的世界尺寸会显得小一圈；把盒子往里收一点、放大一点补回来
     resize(narrow) {
-      const nextRadius = narrow ? .84 : 1
-      const nextSize = narrow ? 1.14 : 1
-      if (nextRadius === radiusScale && nextSize === sizeScale) return
+      const nextRadius = narrow ? .86 : 1
+      const nextSize = narrow ? 1.10 : 1
+      // 竖屏的横向视角只有 19° 左右，方位角要一起压，不然最外侧那只直接被挤出屏幕
+      const nextSpread = narrow ? .60 : 1
+      if (nextRadius === radiusScale && nextSize === sizeScale && nextSpread === spreadScale) return
       radiusScale = nextRadius
       sizeScale = nextSize
+      spreadScale = nextSpread
       place()
     },
     dispose() {
       for (const body of bodies) body.dispose()
       for (const lid of lids) lid.dispose()
       ribbon.dispose()
+      ringMaterial.dispose()
+      for (const gift of list) gift.ring.material.dispose()
+      moteGeometry.dispose()
+      moteMaterial.dispose()
+      for (const gift of list) gift.motes.dispose()
     },
   }
 }
