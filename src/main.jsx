@@ -327,13 +327,15 @@ function GiftCard({ item, close }) {
         <span className="gift-kicker">A gift for you</span>
         <h2>{item.name}</h2>
         <span className="gift-rule" aria-hidden="true"><i/></span>
-        <div className="gift-code">
-          <span className="gift-code-label">取件码</span>
-          <strong>{item.code}</strong>
-          <button type="button" className="gift-copy" aria-label="复制取件码" onClick={copyCode}>
-            {copied?<Check size={14}/>:<Copy size={14}/>}
-          </button>
-        </div>
+        {item.code
+          ? <div className="gift-code">
+              <span className="gift-code-label">取件码</span>
+              <strong>{item.code}</strong>
+              <button type="button" className="gift-copy" aria-label="复制取件码" onClick={copyCode}>
+                {copied?<Check size={14}/>:<Copy size={14}/>}
+              </button>
+            </div>
+          : <p className="gift-pending">取件码 · 稍后公布</p>}
         <p className="gift-tip">轻触空白处或按 Esc 收起</p>
       </div>
     </div>
