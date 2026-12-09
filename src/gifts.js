@@ -15,7 +15,7 @@ const GROUND = startY - .418
 const slots = [
   { id: 'gift-1', shape: 'tall', angle: -1.16, radius: 7.06, spin: .26, scale: 1.16 },
   { id: 'gift-2', shape: 'hat', angle: .01, radius: 6.78, spin: -.14, scale: 1.20 },
-  { id: 'gift-3', shape: 'hex', angle: .80, radius: 7.24, spin: .44, scale: 1.14 },
+  { id: 'gift-3', shape: 'hex', angle: 1.10, radius: 7.24, spin: .44, scale: 1.14 },
 ]
 
 function paper(color, lift = 0) {

@@ -90,6 +90,16 @@ export function defaultGifts() {
   ]
 }
 
+/* ---------- 包好的那一份 ----------
+   手机上（以及任何没有本地数据的浏览器）打开时看到的，就是这里的内容。
+   to 是称呼，会出现在贺卡的"某某："和页面上"某某，……"里；
+   message 是祝福语，60 字以内最稳。
+   ⚠️ 改这两个字段就等于改了要送出去的那句话。 */
+export const preset = {
+  to: '',
+  message: '愿今夜的星光，落在你身旁。',
+}
+
 export function localRead(key,fallback) {
   try { return JSON.parse(localStorage.getItem(key))??fallback }
   catch { return fallback }

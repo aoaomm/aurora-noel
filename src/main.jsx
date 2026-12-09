@@ -5,7 +5,7 @@ import {
   Loader2, Mouse, Music2, Pause, PenLine, Play, Settings2, Share2, Snowflake, Sparkles, Trash2,
   TreePine, Upload, X,
 } from 'lucide-react'
-import { dateCountdown, defaultGifts, defaultPhotos, localRead, localWrite, photoStorage } from './data'
+import { dateCountdown, defaultGifts, defaultPhotos, localRead, localWrite, photoStorage, preset } from './data'
 import { defaultTrack, useSound } from './sound'
 import { HandController } from './hand'
 import { Card } from './card'
@@ -185,7 +185,7 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
   const field=useRef(null)
   useEffect(()=>{field.current?.focus()},[])
   const nextName=()=>draftName.trim().replace(/\s+/g,' ')
-  const nextMessage=()=>draftMessage.trim().replace(/\s+/g,' ')||'愿今夜的星光，落在你身旁。'
+  const nextMessage=()=>draftMessage.trim().replace(/\s+/g,' ')||preset.message
   const preview=(nextName()?nextName()+'，':'')+nextMessage()
   async function generate() {
     setBusy(true); setNotice(''); setLink(''); setCopied(false); setSharedAudio(false)
@@ -299,7 +299,7 @@ function Help() {
     <p><Sparkles size={19}/><span><strong>星光绽放</strong>按住画面让星光散开，松手后回到树上。</span></p>
     <p><Gift size={19}/><span><strong>打开礼盒</strong>树前雪地上摆着三只礼盒，点一下会弹出一张卡片。</span></p>
     <p><Images size={19}/><span><strong>查看照片</strong>悬停或轻点相框可翻转拉近。用拇指和食指捏合可抓住照片，分开手指可放回。</span></p>
-    <p><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，用食指移动光标，张开手掌或捏合绽放星光。</span></p>
+    <p className="help-hand"><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，用食指移动光标，张开手掌或捏合绽放星光。</span></p>
   </div>
 }
 
@@ -348,8 +348,8 @@ function App() {
   // 3D 场景要赶在贺卡淡出之前建好，否则点击瞬间是「纸消失了 → 黑屏 → 树慢慢出现」
   const [mounted,setMounted]=useState(false)
   const [sceneReady,setSceneReady]=useState(false)
-  const [name,setName]=useState(()=>localRead(storageKeys.name,''))
-  const [message,setMessage]=useState(()=>localRead(storageKeys.message,'愿今夜的星光，落在你身旁。'))
+  const [name,setName]=useState(()=>localRead(storageKeys.name,preset.to))
+  const [message,setMessage]=useState(()=>localRead(storageKeys.message,preset.message))
   const [panel,setPanel]=useState(null)
   const [mode,setMode]=useState('tree')
   const [settings,setSettings]=useState(initialSettings)
@@ -555,7 +555,7 @@ function App() {
   }
   function saveBlessing(next) {
     const value=(next.name||'').trim().replace(/\s+/g,' ')
-    const wish=(next.message||'').trim().replace(/\s+/g,' ')||'愿今夜的星光，落在你身旁。'
+    const wish=(next.message||'').trim().replace(/\s+/g,' ')||preset.message
     setName(value)
     setMessage(wish)
     localWrite(storageKeys.name,value)

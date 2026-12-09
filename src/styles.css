@@ -272,6 +272,17 @@ button svg{flex:none}
   .card-hint{bottom:-52px;font-size:8.5px;letter-spacing:.22em;text-indent:.22em}
   .card-halo{width:124vw}
 }
+/* ---------- 手机上只留"拆礼物" ----------
+   桌面那套是"编辑台"：布置圣诞树、传相册、写祝福、开摄像头。
+   但这些入口不该出现在送出去的那一份里——她打开时看到的应该是一个包好的礼物，
+   而不是一个还等着她去填的表单。所以窄屏上把编辑类入口整体收掉：
+   右侧工具条（圣诞布置 / 回忆相册 / 手势控制）、"定制祝福"按钮、
+   操作指南里那条手势控制（对应按钮已经不在）。 */
+@media(max-width:759px){
+  .dock{display:none}
+  .name-button{display:none}
+  .help-hand{display:none}
+}
 @media(max-width:759px) and (max-height:690px){
   .dock{bottom:31px}
   .dock button{height:34px}

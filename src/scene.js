@@ -373,7 +373,9 @@ export function createWorld(element, options) {
       camera.lookAt(controls.target)
       initialPosition=true
     }
-    camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?-h*.012:-h*.005,w,h)
+    // 手机上把取景往左挪 2%：树的枝叶是随机长的，右半边比左半边多出几像素，
+    // 树尖虽然压在正中，整棵看过去仍会"偏右一点"。挪一点点就正了。
+    camera.setViewOffset(w,h,mobile?w*.02:-w*.083,mobile?-h*.012:-h*.005,w,h)
     camera.updateProjectionMatrix()
     controls.update()
   }
