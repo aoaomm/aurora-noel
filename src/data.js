@@ -85,7 +85,7 @@ const giftImage = file => import.meta.env.BASE_URL + 'gifts/' + file
 
 export function defaultGifts() {
   return [
-    { id: 'gift-1', name: '护手霜', code: '', image: giftImage('gift-1.webp') },
+    { id: 'gift-1', name: '护手霜', code: '141-1-3203', image: giftImage('gift-1.webp') },
     { id: 'gift-2', name: '围巾', code: '', image: giftImage('gift-2.webp') },
     // 第三只不放取件码，放的是一张车票：票面信息就是"我怎么去见你"这件事本身
     {
