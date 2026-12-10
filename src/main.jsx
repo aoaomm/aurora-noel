@@ -330,8 +330,12 @@ function GiftCard({ item, close }) {
     return ()=>window.removeEventListener('keydown',onKey)
   },[close])
   async function copyCode() {
+    // 车票就复制成一句能抄给别人的话；取件码就复制码本身
+    const text=item.ticket
+      ? `${item.ticket.train} 次 ${item.ticket.depart} ${item.ticket.from} → ${item.ticket.arrive} ${item.ticket.to}`
+      : item.code
     try {
-      await navigator.clipboard.writeText(item.code)
+      await navigator.clipboard.writeText(text)
       setCopied(true)
       setTimeout(()=>setCopied(false),1800)
     } catch {}
@@ -344,7 +348,28 @@ function GiftCard({ item, close }) {
         <span className="gift-kicker">A gift for you</span>
         <h2>{item.name}</h2>
         <span className="gift-rule" aria-hidden="true"><i/></span>
-        {item.code
+        {item.ticket
+          ? <div className="gift-ticket">
+              <div className="gift-ticket-bar">
+                <span>车票</span>
+                <strong>{item.ticket.train}</strong>
+                <button type="button" className="gift-copy" aria-label="复制车票信息" onClick={copyCode}>
+                  {copied?<Check size={14}/>:<Copy size={14}/>}
+                </button>
+              </div>
+              <div className="gift-ticket-line">
+                <div className="gift-stop">
+                  <b>{item.ticket.from}</b>
+                  <span>{item.ticket.depart} 开</span>
+                </div>
+                <i aria-hidden="true"/>
+                <div className="gift-stop is-to">
+                  <b>{item.ticket.to}</b>
+                  <span>{item.ticket.arrive} 到</span>
+                </div>
+              </div>
+            </div>
+          : item.code
           ? <div className="gift-code">
               <span className="gift-code-label">取件码</span>
               <strong>{item.code}</strong>

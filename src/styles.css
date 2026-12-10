@@ -347,6 +347,24 @@ button svg{flex:none}
 .gift-copy{flex:none;display:grid;place-items:center;width:25px;height:25px;border:1px solid #a98f6259;
   border-radius:4px;background:#fbf5e8;color:#6d5c3d;transition:background .2s,border-color .2s}
 .gift-copy:hover{background:#fffaf0;border-color:#a98f62a8}
+/* 车票：和取件码共用同一条虚线框，但里面是"车次 + 两站 + 两段时间"。
+   这张卡是整棵树里唯一一张"纸片"，所以票面语言要像真的票：站名大、时间小、车次等宽。 */
+.gift-ticket{width:100%;margin-top:12px;padding:9px 10px 10px;
+  border:1px dashed #b0986a80;border-radius:4px;background:#ece0c670}
+.gift-ticket-bar{display:flex;align-items:center;gap:8px}
+.gift-ticket-bar>span{flex:none;font-size:9px;letter-spacing:.18em;color:#8f7c58}
+.gift-ticket-bar>strong{flex:none;font:600 15px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  letter-spacing:.14em;color:#2b3a34}
+.gift-ticket-bar .gift-copy{margin-left:auto;width:24px;height:24px}
+.gift-ticket-line{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;gap:7px;margin-top:9px}
+.gift-stop{display:grid;gap:4px;min-width:0}
+.gift-stop>b{font:600 16px/1.15 var(--serif);letter-spacing:.06em;color:#22312c}
+.gift-stop>span{font-size:9px;letter-spacing:.03em;color:#8f7c58;white-space:nowrap}
+.gift-stop.is-to{text-align:right}
+.gift-ticket-line>i{position:relative;height:1px;
+  background:repeating-linear-gradient(90deg,#b0986aaa 0 3px,transparent 3px 6px)}
+.gift-ticket-line>i::after{content:"";position:absolute;right:0;top:-2.5px;width:5px;height:5px;
+  border-top:1px solid #b0986aaa;border-right:1px solid #b0986aaa;transform:rotate(45deg)}
 /* 还没给取件码的礼物：不画票券框，只留一行淡字。三张卡版式一致，但一眼能看出"这张还没码" */
 .gift-pending{margin:12px 0 0;padding:6px 0;font-size:11px;letter-spacing:.2em;text-indent:.2em;color:#a8957299}
 .gift-tip{margin:8px 0 0;font-size:9px;letter-spacing:.16em;color:#a8957299}
@@ -358,6 +376,9 @@ button svg{flex:none}
 @media(max-width:759px){
   .gift-body{padding:13px 15px 12px}
   .gift-code strong{font-size:15px}
+  .gift-ticket-line{grid-template-columns:1fr 24px 1fr;gap:5px}
+  .gift-stop>b{font-size:15px}
+  .gift-stop>span{font-size:8.5px}
 }
 
 /* ---------- 礼盒上那行“轻点” ----------
