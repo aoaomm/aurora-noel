@@ -22,6 +22,10 @@ const emptyHand={x:.5,y:.5,present:false,gesture:'idle'}
 const storageKeys={name:'aurora-noel:name',message:'aurora-noel:message',removed:'ct_removed_defaults'}
 let sceneModule
 const loadScene=()=>sceneModule??=import('./scene')
+// 一解析到这里就开始拉 3D 那个包（~640KB），不等 React 挂载完再发起。
+// 网络稍慢的机器上，这几百毫秒就是"点开贺卡后黑着"的那段。
+const sceneWarm=loadScene()
+void sceneWarm
 
 const THUMB_MAX=1024
 // 好友分享的照片是 data URL，进 3D 前同样缩一张，避免手机上一次性吃掉几十 MB 显存
@@ -66,6 +70,19 @@ async function makeThumbnail(file) {
   } finally {
     URL.revokeObjectURL(url)
   }
+}
+
+/* 点开贺卡到 3D 出场之间那段空档。
+   正常情况下 1~2 秒就过去了，几乎看不见；但 3D 那个包 640KB，
+   遇上慢网（实测有的网络走 QUIC 只有 10KB/s）要十几秒——这段时间如果什么都不显示，
+   画面就只剩一片黑，看着像"打开啥也没有"。所以这里给一个明确的等待态。 */
+function SceneLoading({ slow }) {
+  return <div className="scene-loading" role="status" aria-live="polite">
+    <Snowflake className="scene-loading-mark" size={34} strokeWidth={1.1}/>
+    <p className="scene-loading-title">正在布置这棵树…</p>
+    <p className="scene-loading-sub">{slow?'网络有点慢，还在把雪和小灯挂上去':'稍等一下，它就亮了'}</p>
+    {slow&&<button type="button" className="scene-loading-retry" onClick={()=>location.reload()}>重新加载</button>}
+  </div>
 }
 
 function Countdown() {
@@ -348,6 +365,7 @@ function App() {
   // 3D 场景要赶在贺卡淡出之前建好，否则点击瞬间是「纸消失了 → 黑屏 → 树慢慢出现」
   const [mounted,setMounted]=useState(false)
   const [sceneReady,setSceneReady]=useState(false)
+  const [slowScene,setSlowScene]=useState(false)
   const [name,setName]=useState(()=>localRead(storageKeys.name,preset.to))
   const [message,setMessage]=useState(()=>localRead(storageKeys.message,preset.message))
   const [panel,setPanel]=useState(null)
@@ -387,6 +405,12 @@ function App() {
   sceneSettings.current={settings,photos,mode}
 
   useEffect(()=>{loadScene().catch(()=>{})},[])
+  // 8 秒还没就绪就按"慢网"处理：换个说法并给一个重试入口
+  useEffect(()=>{
+    if(sceneReady)return
+    const timer=setTimeout(()=>setSlowScene(true),8000)
+    return ()=>clearTimeout(timer)
+  },[sceneReady])
 
   // 贺卡先亮相，1.1 秒后（入场动画放完）悄悄在它背后把 3D 场景搭起来。
   // 这么做是为了让「点开」那一刻是纯合成的淡出，而不是等 WebGL 初始化 + shader 编译。
@@ -573,6 +597,7 @@ function App() {
     <div className="world" ref={view}/>
     {revealing&&<>
       <div className="scene-shade" aria-hidden="true"/>
+      {!sceneReady&&!error&&<SceneLoading slow={slowScene}/>}
       <header className="topbar">
         <div className="brand"><div className="brand-icon"><Snowflake size={23} strokeWidth={1.35}/></div><span>Aurora <em>Christmas</em></span></div>
         <div className="header-actions">

@@ -386,3 +386,20 @@ button svg{flex:none}
   border-color:#ffcf9b;color:#fff8ec;
   background:linear-gradient(#2c455a,#12222f);
   box-shadow:0 5px 22px #04101dcc,0 0 0 3px #ff9a3433,inset 0 1px 0 #ffffff2e}
+
+/* ---------- 3D 还没就绪时的等待层 ----------
+   贺卡收起来之后，画面上只有一层黑底 + UI。这个包 640KB，慢网要十几秒，
+   什么都不显示就会被当成"打开啥也没有"。所以给一个明确的等待态。 */
+.scene-loading{position:absolute;inset:0;z-index:1;display:grid;place-content:center;justify-items:center;
+  gap:11px;pointer-events:none;text-align:center;
+  background:radial-gradient(circle at 50% 50%,rgba(6,18,30,.62),rgba(4,13,23,.18) 62%,transparent 78%)}
+.scene-loading-mark{color:#ffd9a2;opacity:.9;animation:scene-loading-spin 7s linear infinite}
+.scene-loading-title{margin:2px 0 0;font-size:13px;letter-spacing:.24em;text-indent:.24em;color:#ffe9c8}
+.scene-loading-sub{margin:0;font-size:11px;letter-spacing:.08em;color:#a9bcc4}
+.scene-loading-retry{margin-top:6px;pointer-events:auto;padding:7px 16px;border:1px solid #ffd9a24d;border-radius:100px;
+  background:#12222fcc;color:#ffe9c8;font-size:11px;letter-spacing:.12em;text-indent:.12em;cursor:pointer;
+  backdrop-filter:blur(6px);transition:background .2s ease,border-color .2s ease}
+.scene-loading-retry:hover{background:#1b3244e6;border-color:#ffd9a280}
+@keyframes scene-loading-spin{0%{transform:rotate(0) scale(1);opacity:.62}
+  50%{transform:rotate(180deg) scale(1.06);opacity:.95}100%{transform:rotate(360deg) scale(1);opacity:.62}}
+@media(prefers-reduced-motion:reduce){.scene-loading-mark{animation:none}}
