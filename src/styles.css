@@ -431,44 +431,47 @@ button svg{flex:none}
     radial-gradient(ellipse 62% 46% at 24% 6%,#1c5a6b3d,transparent 70%),
     radial-gradient(ellipse 54% 40% at 82% 18%,#2d5f7a30,transparent 72%),
     radial-gradient(ellipse at 50% 26%,#0b1c2d 0%,#040d17 58%,#02070d 100%)}
-.letter-sheet{position:relative;width:min(552px,92vw);max-height:min(86dvh,880px);overflow-y:auto;
-  overscroll-behavior:contain;padding:36px clamp(22px,4.6vw,42px) 26px;border-radius:2px;color:#3b463e;
+/* 字号不再写死 px：整封信的高度必须压在**一屏**里（小狼 2026-12-10：「需要往下划，控制在一页」）。
+   所以字号跟着视口高走，行高、段距、内边距全部用 em——一处缩放，整块等比缩。
+   1.82vh 在 800 高的窗上 ≈14.6px，在 900 高上会被 15px 封顶，太矮的窗落到 12.5px 为止。 */
+.letter-sheet{position:relative;width:min(552px,92vw);max-height:calc(100dvh - 32px);overflow-y:auto;
+  overscroll-behavior:contain;padding:1.6em clamp(20px,4.2vw,40px) 1.2em;border-radius:2px;color:#3b463e;
+  font-size:clamp(12.5px,1.86vh,15.2px);
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E"),radial-gradient(124% 92% at 50% -6%,#fdfaf3 0%,#f8f2e4 46%,#eee1c9 100%);
   box-shadow:0 40px 86px -30px #01060ce8,0 10px 26px -14px #01060cbf,0 1px 0 #ffffffb8 inset,0 0 0 1px #b7a6890f;
   animation:letter-in .66s cubic-bezier(.19,.75,.28,1) backwards;scrollbar-width:thin;scrollbar-color:#c3b393 transparent}
 .letter-sheet::-webkit-scrollbar{width:6px}
 .letter-sheet::-webkit-scrollbar-thumb{background:#c3b39373;border-radius:3px}
-/* 底部压一道纸色渐隐：不然长信在纸边被硬切一刀，看着像排版断了。
-   sticky 让它一直贴在滚动口下缘，滚到底自己就退出去了 */
-.letter-sheet::after{content:"";position:sticky;display:block;bottom:-26px;height:30px;margin-top:-30px;
+/* 底部压一道纸色渐隐：只有真的滚起来时才需要，压在一页里的信看不到它 */
+.letter-sheet::after{content:"";position:sticky;display:block;bottom:-1.2em;height:1.5em;margin-top:-1.5em;
   pointer-events:none;background:linear-gradient(transparent,#eee1c9)}
 /* 抬头和落款用衬线大字，正文也走衬线——中文会落到宋体，读起来像印在纸上；
-   正文字号给足、行高放到 1.95，手机上才不会读成一堵墙 */
-.letter-to{margin:0 0 20px;font:600 19px/1.4 var(--kai);letter-spacing:.06em;color:#22312c}
-.letter-p{margin:0 0 15px;font:400 16px/1.95 var(--kai);letter-spacing:.012em;color:#3d4a41;
+   行高 1.66：楷体本身字面偏小，再松就装不进一页，再紧就成墙了 */
+.letter-to{margin:0 0 .85em;font:600 1.12em/1.35 var(--kai);letter-spacing:.06em;color:#22312c}
+.letter-p{margin:0 0 .52em;font:400 1em/1.66 var(--kai);letter-spacing:.012em;color:#3d4a41;
   text-align:justify;text-justify:inter-ideograph;
   /* 首行缩两个字：中文书信的老规矩，也让每段读起来有"起笔" */
   text-indent:2em}
 /* 落款三排整体靠右：签名落在信纸右下角才像一封信，居左会像正文多出来两行 */
-.letter-sign{display:grid;justify-items:end;gap:4px;margin:28px 0 0;text-align:right;
-  font:600 17px/1.5 var(--kai);letter-spacing:.05em;color:#22312c}
+.letter-sign{display:grid;justify-items:end;gap:.16em;margin:1.05em 0 0;text-align:right;
+  font:600 1.06em/1.42 var(--kai);letter-spacing:.05em;color:#22312c}
 .letter-sign>span:first-child{font-weight:400;color:#5a6559}
-.letter-sign .letter-place{margin-top:7px;font:400 11px/1.6 var(--kai);letter-spacing:.2em;text-indent:.2em;color:#8a7550}
-.letter-ps{display:grid;gap:7px;margin:22px 0 0;padding-top:15px;border-top:1px dashed #b0986a5c;
-  font:400 13.5px/1.85 var(--kai);letter-spacing:.01em;color:#6e6a58}
-.letter-next{display:flex;width:max-content;align-items:center;gap:8px;margin:26px auto 0;padding:11px 21px;
+.letter-sign .letter-place{margin-top:.3em;font:400 .72em/1.5 var(--kai);letter-spacing:.2em;text-indent:.2em;color:#8a7550}
+.letter-ps{display:grid;gap:.26em;margin:.85em 0 0;padding-top:.55em;border-top:1px dashed #b0986a5c;
+  font:400 .86em/1.6 var(--kai);letter-spacing:.01em;color:#6e6a58}
+.letter-next{display:flex;width:max-content;align-items:center;gap:.55em;margin:.95em auto 0;padding:.72em 1.3em;
   border:1px solid #22312c;border-radius:100px;background:#22312c;color:#f8f1e2;
-  font-size:12.5px;letter-spacing:.14em;text-indent:.14em;
+  font-size:.84em;letter-spacing:.14em;text-indent:.14em;
   transition:background .22s ease,transform .22s ease,box-shadow .22s ease}
 .letter-next:hover{background:#2f423a;transform:translateY(-1px);box-shadow:0 10px 22px -12px #22312ccc}
-.letter-next svg{margin-left:-2px}
+.letter-next svg{margin-left:-.15em;width:1.15em;height:1.15em}
 @keyframes letter-in{from{opacity:0;transform:translateY(20px) scale(.985)}to{opacity:1;transform:none}}
 @media(max-width:759px){
-  .letter-sheet{width:100%;max-height:100%;padding:30px 22px calc(34px + env(safe-area-inset-bottom));border-radius:0}
-  .letter-to{font-size:18px;margin-bottom:16px}
-  .letter-p{font-size:15.5px;line-height:1.92;margin-bottom:13px}
-  .letter-sign{font-size:16px;margin-top:20px}
-  .letter-ps{font-size:12.5px;margin-top:18px}
-  .letter-next{margin-top:20px;padding:11px 18px}
+  /* 手机上信纸铺满：外层不留 26px 的空，空间全给正文 */
+  .letter-layer{padding:0}
+  .letter-sheet{width:100%;max-height:100%;min-height:100%;padding:calc(1.25em + env(safe-area-inset-top)) 20px calc(1.1em + env(safe-area-inset-bottom));border-radius:0}
+  .letter-sheet::after{bottom:-1.1em}
+  /* 竖屏一行只有 22~24 个字，同样的正文比桌面多三行。字号按屏高给，窄屏也能填满一页 */
+  .letter-sheet{font-size:clamp(13px,1.78vh,15.1px)}
 }
 @media(prefers-reduced-motion:reduce){.letter-sheet{animation:none}}
