@@ -15,9 +15,9 @@ import * as T from 'three'
    （相框躲得起，礼物躲不起）。所以位置固定在树前这一面，只自己轻轻摆动。 */
 
 const slots = [
-  { id: 'gift-1', shape: 'tall', angle: -.62, radius: 7.62, y: .20, spin: .26, scale: 1.06 },
-  { id: 'gift-2', shape: 'hat', angle: .02, radius: 7.42, y: 1.05, spin: -.14, scale: 1.08 },
-  { id: 'gift-3', shape: 'hex', angle: .66, radius: 7.66, y: .45, spin: .44, scale: 1.04 },
+  { id: 'gift-1', shape: 'tall', angle: -.86, radius: 7.35, y: -.25, spin: .26, scale: 1.06 },
+  { id: 'gift-2', shape: 'hat', angle: -.30, radius: 7.70, y: 3.30, spin: -.14, scale: 1.08 },
+  { id: 'gift-3', shape: 'hex', angle: .82, radius: 7.15, y: 1.05, spin: .44, scale: 1.04 },
 ]
 
 function paper(color, lift = 0) {
@@ -168,8 +168,6 @@ export function makeGifts(lite, reduce) {
     color: ringColor.clone(), transparent: true, opacity: 1,
     depthWrite: false, side: T.DoubleSide, toneMapped: false,
   })
-  const anchors = slots.map(() => ({ x: 0, y: 0, on: false }))
-  const worldPos = new T.Vector3()
   // 盒子周围绕着浮的暖光尘：这是"这盒子有点特别"最直接的暗示。
   // 用不透明的实心小球 + 缩放做闪烁，不用带 alpha 的点精灵/贴片——
   // 这一带压在雪地那层上，alpha 小于 1 的片元会被整块吃掉（踩过的坑）。
@@ -291,21 +289,8 @@ export function makeGifts(lite, reduce) {
       gift.motes.instanceMatrix.needsUpdate = true
     }
 
-    // 把每只盒子顶上那个点投到屏幕，交给 DOM 去摆"轻点"标签
-    root.updateMatrixWorld(true)
-    for (let i = 0; i < list.length; i++) {
-      const gift = list[i], anchor = anchors[i]
-      worldPos.copy(gift.holder.position)
-      worldPos.y += (gift.height + .18) * gift.holder.scale.y + gift.group.position.y
-      worldPos.applyMatrix4(root.matrixWorld)
-      worldPos.project(camera)
-      anchor.x = worldPos.x
-      anchor.y = worldPos.y
-      anchor.on = worldPos.z < 1 && Math.abs(worldPos.x) < 1.04 && Math.abs(worldPos.y) < 1.04
-    }
-
     const hot = hovered ? list.findIndex(gift => gift.id === hovered) : -1
-    return { over: Boolean(hovered), anchors, hot, open: Boolean(opened) }
+    return { over: Boolean(hovered), hot, open: Boolean(opened) }
   }
 
   return {
@@ -317,10 +302,10 @@ export function makeGifts(lite, reduce) {
       // 跟着相框那一圈的窄屏比例走：半径 ×.62、高度 ×.70。
       // 竖屏水平半视角只有 9.5° 左右，不缩环的话最外侧那只直接飞到画面外。
       // 窄屏只缩半径、不动方位：半径和方位一起压的话三只会在中间挤成一团，标签也叠在一起
-      const nextRadius = narrow ? .64 : 1
+      const nextRadius = narrow ? .72 : 1
       const nextSize = narrow ? 1.00 : 1
       const nextSpread = narrow ? 1 : 1
-      const nextLift = narrow ? .70 : 1
+      const nextLift = narrow ? .78 : 1
       if (nextRadius === radiusScale && nextSize === sizeScale && nextSpread === spreadScale && nextLift === liftScale) return
       radiusScale = nextRadius
       sizeScale = nextSize
