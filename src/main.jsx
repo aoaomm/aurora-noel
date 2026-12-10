@@ -437,6 +437,9 @@ function App() {
   }
   const sound=useSound(audio)
   const giftActive=Boolean(gift)
+  // 贺卡称呼那张墨迹图里写死的是"致 咪咪"：只有称呼没被改过、也不是别人的分享链接时才用，
+  // 换了称呼要重新出图（tools/ink-render.js）
+  const toImage=!giftActive&&name===preset.to?import.meta.env.BASE_URL+'card/to.webp':null
   const displayName=giftActive?gift.name:name
   const displayMessage=giftActive?gift.message:message
   const activeRemoved=giftActive?gift.removed:removed
@@ -717,7 +720,7 @@ function App() {
         {panel==='help'&&<Help/>}
       </Panel>}
     </>}
-    {card&&<Card name={displayName} message={displayMessage} pending={giftState==='loading'}
+    {card&&<Card name={displayName} message={displayMessage} pending={giftState==='loading'} toImage={toImage}
       onUnlock={sound.unlock} onReveal={unwrap} onFinish={()=>{setCard(false);setLetter(!giftActive)}}/>}
     {letter&&<Letter onNext={afterLetter}/>}
     {openGift&&<GiftCard item={openGift} close={()=>setOpenGift(null)}/>}

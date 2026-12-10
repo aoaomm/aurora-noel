@@ -188,6 +188,9 @@ button svg{flex:none}
 .card-rule i{width:4px;height:4px;transform:rotate(45deg);border:1px solid #a98f6299}
 .card-wish{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;margin:clamp(17px,2.6vw,24px) 0 0;transition:opacity .55s ease}
 .card-to{color:#8a7148;font:500 clamp(14px,1.6vw,16px)/1.4 var(--kai);letter-spacing:.12em}
+/* 称呼的墨迹图：图是 96px 字号、3 倍屏出的（331×96），这里只负责把它缩到跟字号一样高。
+   高度用 em，font-size 跟着原来的 clamp 走，窄屏大屏都等比缩。 */
+.card-to-img{display:block;height:1.18em;width:auto;margin:0 auto;font-size:clamp(15px,1.75vw,17px)}
 .card-body{max-width:23em;color:#4c463a;font-size:clamp(12.5px,1.34vw,14.5px);line-height:2.1;letter-spacing:.14em;text-wrap:pretty}
 /* 好友的祝福还没拉回来时不要留一个空洞：用同样字号的呼吸提示把版面撑住 */
 .card-loading{color:#9c8a6a;font-size:clamp(12.5px,1.34vw,14.5px);line-height:2.1;letter-spacing:.24em;text-indent:.24em;animation:card-breathe 1.9s ease-in-out infinite}

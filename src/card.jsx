@@ -5,7 +5,7 @@ import { random } from './random'
 /* 一张纸卡，摆在极光夜空里。
    点卡片任意处（视觉引导是那枚火漆印）→ 卡片提起消散，树从夜色里浮出来。
    这一下点击同时把音频解锁了，所以收礼人不需要再点第二次。 */
-export function Card({ name, message='愿今夜的星光，落在你身旁。', pending, onUnlock, onReveal, onFinish }) {
+export function Card({ name, message='愿今夜的星光，落在你身旁。', pending, onUnlock, onReveal, onFinish, toImage }) {
   const canvasRef=useRef(null)
   const [closing,setClosing]=useState(false)
   const timers=useRef([])
@@ -83,7 +83,10 @@ export function Card({ name, message='愿今夜的星光，落在你身旁。', 
         {pending
           ? <span className="card-loading">正在展开这封信…</span>
           : <>
-              {name&&<span className="card-to">致 {name}</span>}
+              {/* 称呼用墨迹图时传 toImage；分享链接里那句"致 某某"是别人的名字，不能用写死的图 */}
+              {name&&(toImage
+                ? <img className="card-to-img" src={toImage} alt={'致 '+name}/>
+                : <span className="card-to">致 {name}</span>)}
               <span className="card-body">{message}</span>
             </>}
       </span>
