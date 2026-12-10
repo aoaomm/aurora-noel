@@ -1,5 +1,10 @@
 @font-face{font-family:Cormorant;src:url('/fonts/cormorant.woff2') format('woff2');font-weight:500 600;font-display:swap}
 @font-face{font-family:Cormorant;src:url('/fonts/cormorant-italic.woff2') format('woff2');font-style:italic;font-weight:500;font-display:swap}
+/* 霞鹜文楷 Medium：只含站内用得到的 523 个字（完整 TTF 25.8MB）。子集由 .fontsrc/make-subset.js 生成，
+   改了中文文案要重跑那个脚本，否则新出现的字会回落成宋体。
+   用 Medium 而不是 Regular：小狼反馈 Regular 在手机上"有点细"，16px 正文和 13.5px 附言都发虚。
+   只留这一档字重（Regular 的子集已删），所以 font-weight 写多宽浏览器都不会再去合成粗体。 */
+@font-face{font-family:"LXGW WenKai";src:url('/fonts/lxgw-wenkai-medium.woff2') format('woff2');font-weight:400 600;font-display:swap}
 :root {
   color-scheme:dark;
   font-family:"DM Sans","Microsoft YaHei UI","PingFang SC",sans-serif;
@@ -11,6 +16,8 @@
   --soft:#bac9ce;
   --line:rgba(189,217,222,.19);
   --serif:Cormorant,"Songti SC","Noto Serif CJK SC","SimSun",Georgia,serif;
+  /* 楷体只给「信」和几处大字用；正文小字仍走 --serif，别把整站都换成楷体 */
+  --kai:"LXGW WenKai","Songti SC","Noto Serif CJK SC","SimSun",serif;
 }
 *{box-sizing:border-box}
 html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
@@ -180,7 +187,7 @@ button svg{flex:none}
 .card-rule::after{background:linear-gradient(270deg,transparent,#a98f6252)}
 .card-rule i{width:4px;height:4px;transform:rotate(45deg);border:1px solid #a98f6299}
 .card-wish{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;margin:clamp(17px,2.6vw,24px) 0 0;transition:opacity .55s ease}
-.card-to{color:#8a7148;font:500 clamp(13px,1.5vw,15px)/1.4 var(--serif);letter-spacing:.12em}
+.card-to{color:#8a7148;font:500 clamp(14px,1.6vw,16px)/1.4 var(--kai);letter-spacing:.12em}
 .card-body{max-width:23em;color:#4c463a;font-size:clamp(12.5px,1.34vw,14.5px);line-height:2.1;letter-spacing:.14em;text-wrap:pretty}
 /* 好友的祝福还没拉回来时不要留一个空洞：用同样字号的呼吸提示把版面撑住 */
 .card-loading{color:#9c8a6a;font-size:clamp(12.5px,1.34vw,14.5px);line-height:2.1;letter-spacing:.24em;text-indent:.24em;animation:card-breathe 1.9s ease-in-out infinite}
@@ -345,7 +352,7 @@ button svg{flex:none}
 .gift-photo::after{content:"";position:absolute;inset:9px;border:1px solid #ffffff26;pointer-events:none}
 .gift-body{position:relative;display:flex;flex-direction:column;align-items:center;padding:15px 20px 14px;text-align:center}
 .gift-kicker{font-size:8.5px;font-weight:600;letter-spacing:.4em;text-indent:.4em;text-transform:uppercase;color:#a08a63}
-.gift-body h2{margin:5px 0 0;font:600 clamp(21px,5.6vw,26px)/1.2 var(--serif);letter-spacing:.035em;color:#22312c}
+.gift-body h2{margin:5px 0 0;font:600 clamp(21px,5.6vw,26px)/1.2 var(--kai);letter-spacing:.035em;color:#22312c}
 .gift-rule{display:flex;align-items:center;gap:9px;width:min(160px,64%);margin:9px 0 0}
 .gift-rule::before,.gift-rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#a98f6252)}
 .gift-rule::after{background:linear-gradient(270deg,transparent,#a98f6252)}
@@ -434,18 +441,18 @@ button svg{flex:none}
   pointer-events:none;background:linear-gradient(transparent,#eee1c9)}
 /* 抬头和落款用衬线大字，正文也走衬线——中文会落到宋体，读起来像印在纸上；
    正文字号给足、行高放到 1.95，手机上才不会读成一堵墙 */
-.letter-to{margin:0 0 20px;font:600 19px/1.4 var(--serif);letter-spacing:.06em;color:#22312c}
-.letter-p{margin:0 0 15px;font:400 16px/1.95 var(--serif);letter-spacing:.012em;color:#3d4a41;
+.letter-to{margin:0 0 20px;font:600 19px/1.4 var(--kai);letter-spacing:.06em;color:#22312c}
+.letter-p{margin:0 0 15px;font:400 16px/1.95 var(--kai);letter-spacing:.012em;color:#3d4a41;
   text-align:justify;text-justify:inter-ideograph;
   /* 首行缩两个字：中文书信的老规矩，也让每段读起来有"起笔" */
   text-indent:2em}
 /* 落款三排整体靠右：签名落在信纸右下角才像一封信，居左会像正文多出来两行 */
 .letter-sign{display:grid;justify-items:end;gap:4px;margin:28px 0 0;text-align:right;
-  font:600 17px/1.5 var(--serif);letter-spacing:.05em;color:#22312c}
+  font:600 17px/1.5 var(--kai);letter-spacing:.05em;color:#22312c}
 .letter-sign>span:first-child{font-weight:400;color:#5a6559}
-.letter-sign .letter-place{margin-top:7px;font:400 11px/1.6 var(--serif);letter-spacing:.2em;text-indent:.2em;color:#8a7550}
+.letter-sign .letter-place{margin-top:7px;font:400 11px/1.6 var(--kai);letter-spacing:.2em;text-indent:.2em;color:#8a7550}
 .letter-ps{display:grid;gap:7px;margin:22px 0 0;padding-top:15px;border-top:1px dashed #b0986a5c;
-  font:400 13.5px/1.85 var(--serif);letter-spacing:.01em;color:#6e6a58}
+  font:400 13.5px/1.85 var(--kai);letter-spacing:.01em;color:#6e6a58}
 .letter-next{display:flex;width:max-content;align-items:center;gap:8px;margin:26px auto 0;padding:11px 21px;
   border:1px solid #22312c;border-radius:100px;background:#22312c;color:#f8f1e2;
   font-size:12.5px;letter-spacing:.14em;text-indent:.14em;
