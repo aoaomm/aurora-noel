@@ -101,7 +101,7 @@ export function defaultGifts() {
    message 是祝福语，60 字以内最稳。
    ⚠️ 改这两个字段就等于改了要送出去的那句话。 */
 export const preset = {
-  to: '',
+  to: '咪咪',
   message: '愿今夜的星光，落在你身旁。',
 }
 

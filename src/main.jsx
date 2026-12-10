@@ -9,6 +9,7 @@ import { dateCountdown, defaultGifts, defaultPhotos, localRead, localWrite, phot
 import { defaultTrack, useSound } from './sound'
 import { HandController } from './hand'
 import { Card } from './card'
+import { Letter } from './letter'
 import { MAX_AUDIO_BYTES, MAX_AUDIO_LABEL, createShareLink, loadGift, loadGiftAudio } from './share'
 import './styles.css'
 
@@ -399,12 +400,17 @@ function GiftCard({ item, close }) {
 
 function App() {
   const [card,setCard]=useState(true)
+  // 贺卡收起之后先读信，读完才放树出来（小狼要的仪式感）。
+  // 信是整屏的不透明层，所以 3D 照旧在背后搭，读完点「去圣诞树下」正好接上。
+  const [letter,setLetter]=useState(false)
   const [revealing,setRevealing]=useState(false)
   // 3D 场景要赶在贺卡淡出之前建好，否则点击瞬间是「纸消失了 → 黑屏 → 树慢慢出现」
   const [mounted,setMounted]=useState(false)
   const [sceneReady,setSceneReady]=useState(false)
   const [slowScene,setSlowScene]=useState(false)
-  const [name,setName]=useState(()=>localRead(storageKeys.name,preset.to))
+  // 兜一层 `|| preset.to`：以前在编辑面板里存过空称呼的浏览器，localStorage 里是""，
+  // ?? 只挡 null/undefined，挡不住空串，贺卡会一直空着
+  const [name,setName]=useState(()=>localRead(storageKeys.name,preset.to)||preset.to)
   const [message,setMessage]=useState(()=>localRead(storageKeys.message,preset.message))
   const [panel,setPanel]=useState(null)
   const [mode,setMode]=useState('tree')
@@ -460,6 +466,15 @@ function App() {
   function reveal() {
     setMounted(true)
     setRevealing(true)
+  }
+  // 点贺卡只是"拆开第一层"：把 3D 场景提前搭起来，但不放出来，先递信。
+  function unwrap() {
+    setMounted(true)
+  }
+  // 读完信才真的把树放出来。分享链接里（别人家的礼物）不塞这封信。
+  function afterLetter() {
+    setLetter(false)
+    reveal()
   }
 
   useEffect(()=>{
@@ -703,7 +718,8 @@ function App() {
       </Panel>}
     </>}
     {card&&<Card name={displayName} message={displayMessage} pending={giftState==='loading'}
-      onUnlock={sound.unlock} onReveal={reveal} onFinish={()=>setCard(false)}/>}
+      onUnlock={sound.unlock} onReveal={unwrap} onFinish={()=>{setCard(false);setLetter(!giftActive)}}/>}
+    {letter&&<Letter onNext={afterLetter}/>}
     {openGift&&<GiftCard item={openGift} close={()=>setOpenGift(null)}/>}
   </div>
 }

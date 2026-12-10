@@ -83,7 +83,7 @@ export function Card({ name, message='愿今夜的星光，落在你身旁。', 
         {pending
           ? <span className="card-loading">正在展开这封信…</span>
           : <>
-              {name&&<span className="card-to">{name}：</span>}
+              {name&&<span className="card-to">致 {name}</span>}
               <span className="card-body">{message}</span>
             </>}
       </span>

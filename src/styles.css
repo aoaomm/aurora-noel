@@ -409,3 +409,56 @@ button svg{flex:none}
 @keyframes scene-loading-spin{0%{transform:rotate(0) scale(1);opacity:.62}
   50%{transform:rotate(180deg) scale(1.06);opacity:.95}100%{transform:rotate(360deg) scale(1);opacity:.62}}
 @media(prefers-reduced-motion:reduce){.scene-loading-mark{animation:none}}
+
+/* ---------- 圣诞老人的来信 ----------
+   拆完贺卡、树出来之前的一整屏信纸。这一层**不透明**：3D 是在它背后搭起来的，
+   背景要是透的，树就会提前从信纸边上漏出来，仪式感当场破掉。
+   所以底色和贺卡那层夜色对齐（同一套蓝黑），从贺卡淡出到信纸出现之间看不出接缝。 */
+.letter-layer{position:absolute;z-index:12;inset:0;display:grid;place-items:center;
+  padding:max(26px,env(safe-area-inset-top)) 16px max(26px,env(safe-area-inset-bottom));
+  /* 底色跟贺卡那层夜色是同一套蓝黑，只是再压两笔很淡的极光：纯黑会让信纸像浮在真空里 */
+  background:
+    radial-gradient(ellipse 62% 46% at 24% 6%,#1c5a6b3d,transparent 70%),
+    radial-gradient(ellipse 54% 40% at 82% 18%,#2d5f7a30,transparent 72%),
+    radial-gradient(ellipse at 50% 26%,#0b1c2d 0%,#040d17 58%,#02070d 100%)}
+.letter-sheet{position:relative;width:min(552px,92vw);max-height:min(86dvh,880px);overflow-y:auto;
+  overscroll-behavior:contain;padding:36px clamp(22px,4.6vw,42px) 26px;border-radius:2px;color:#3b463e;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E"),radial-gradient(124% 92% at 50% -6%,#fdfaf3 0%,#f8f2e4 46%,#eee1c9 100%);
+  box-shadow:0 40px 86px -30px #01060ce8,0 10px 26px -14px #01060cbf,0 1px 0 #ffffffb8 inset,0 0 0 1px #b7a6890f;
+  animation:letter-in .66s cubic-bezier(.19,.75,.28,1) backwards;scrollbar-width:thin;scrollbar-color:#c3b393 transparent}
+.letter-sheet::-webkit-scrollbar{width:6px}
+.letter-sheet::-webkit-scrollbar-thumb{background:#c3b39373;border-radius:3px}
+/* 底部压一道纸色渐隐：不然长信在纸边被硬切一刀，看着像排版断了。
+   sticky 让它一直贴在滚动口下缘，滚到底自己就退出去了 */
+.letter-sheet::after{content:"";position:sticky;display:block;bottom:-26px;height:30px;margin-top:-30px;
+  pointer-events:none;background:linear-gradient(transparent,#eee1c9)}
+/* 抬头和落款用衬线大字，正文也走衬线——中文会落到宋体，读起来像印在纸上；
+   正文字号给足、行高放到 1.95，手机上才不会读成一堵墙 */
+.letter-to{margin:0 0 20px;font:600 19px/1.4 var(--serif);letter-spacing:.06em;color:#22312c}
+.letter-p{margin:0 0 15px;font:400 16px/1.95 var(--serif);letter-spacing:.012em;color:#3d4a41;
+  text-align:justify;text-justify:inter-ideograph;
+  /* 首行缩两个字：中文书信的老规矩，也让每段读起来有"起笔" */
+  text-indent:2em}
+/* 落款三排整体靠右：签名落在信纸右下角才像一封信，居左会像正文多出来两行 */
+.letter-sign{display:grid;justify-items:end;gap:4px;margin:28px 0 0;text-align:right;
+  font:600 17px/1.5 var(--serif);letter-spacing:.05em;color:#22312c}
+.letter-sign>span:first-child{font-weight:400;color:#5a6559}
+.letter-sign .letter-place{margin-top:7px;font:400 11px/1.6 var(--serif);letter-spacing:.2em;text-indent:.2em;color:#8a7550}
+.letter-ps{display:grid;gap:7px;margin:22px 0 0;padding-top:15px;border-top:1px dashed #b0986a5c;
+  font:400 13.5px/1.85 var(--serif);letter-spacing:.01em;color:#6e6a58}
+.letter-next{display:flex;width:max-content;align-items:center;gap:8px;margin:26px auto 0;padding:11px 21px;
+  border:1px solid #22312c;border-radius:100px;background:#22312c;color:#f8f1e2;
+  font-size:12.5px;letter-spacing:.14em;text-indent:.14em;
+  transition:background .22s ease,transform .22s ease,box-shadow .22s ease}
+.letter-next:hover{background:#2f423a;transform:translateY(-1px);box-shadow:0 10px 22px -12px #22312ccc}
+.letter-next svg{margin-left:-2px}
+@keyframes letter-in{from{opacity:0;transform:translateY(20px) scale(.985)}to{opacity:1;transform:none}}
+@media(max-width:759px){
+  .letter-sheet{width:100%;max-height:100%;padding:30px 22px calc(34px + env(safe-area-inset-bottom));border-radius:0}
+  .letter-to{font-size:18px;margin-bottom:16px}
+  .letter-p{font-size:15.5px;line-height:1.92;margin-bottom:13px}
+  .letter-sign{font-size:16px;margin-top:20px}
+  .letter-ps{font-size:12.5px;margin-top:18px}
+  .letter-next{margin-top:20px;padding:11px 18px}
+}
+@media(prefers-reduced-motion:reduce){.letter-sheet{animation:none}}
