@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#06111c" />
     <link rel="icon" type="image/png" href="./favicon.png" />
+    <!-- 字体在 CSS 里被引用，发现得太晚。慢网（尤其到 Cloudflare 的 UDP 通道卡住时）
+         会拖到十几秒才到位，标题会先按系统字体排、再跳一次字。这里提前预载。 -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/cormorant.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/cormorant-italic.woff2" />
     <meta name="description" content="在极光下点亮你的圣诞树，收藏属于你的冬夜回忆。" />
     <!-- 换域名时下面 4 处要一起改：canonical / og:image / og:url / twitter:image。
          og:image 与 twitter:image 必须是绝对地址（协议要求），写相对路径分享卡片就没图。 -->
