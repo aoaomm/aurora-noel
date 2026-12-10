@@ -343,7 +343,20 @@ function GiftCard({ item, close }) {
   return <div className="gift-layer" role="dialog" aria-modal="true" aria-label={'礼物：'+item.name} onClick={close}>
     <div className="gift-sheet" onClick={event=>event.stopPropagation()}>
       <button type="button" className="gift-close" aria-label="收起卡片" onClick={close}><X size={17}/></button>
-      <div className="gift-photo"><img src={item.image} alt={item.name}/></div>
+      <div className="gift-photo">
+        <img src={item.image} alt={item.name} decoding="async"
+          onLoad={event=>event.currentTarget.classList.add('is-ready')}
+          onError={event=>{
+            // 慢网里图可能只拉了一半就断（表现为"图没了"）。先换个参数重试一次，
+            // 顺便绕开浏览器里那份坏掉的缓存；再失败就留在纸色占位上，不再重试。
+            const img=event.currentTarget
+            if(img.dataset.retry)return
+            img.dataset.retry='1'
+            const next=new URL(img.currentSrc||item.image,location.href)
+            next.searchParams.set('r','1')
+            img.src=next.href
+          }}/>
+      </div>
       <div className="gift-body">
         <span className="gift-kicker">A gift for you</span>
         <h2>{item.name}</h2>
@@ -549,11 +562,8 @@ function App() {
   useEffect(()=>{world.current?.gift(openGift?.id||null)},[openGift])
   // 三张礼物图提前暖好：卡片是弹出才挂 <img> 的，不预载的话点开那一下图还没到，
   // 纸卡上会先露出一块空的深色底
-  // 等树出来了再预热礼物图：三张 webp 一共 260KB，抢在 3D 包前面下载只会拖慢开场
-  useEffect(()=>{
-    if(!sceneReady)return
-    for(const item of gifts){ const image=new Image(); image.src=item.image }
-  },[gifts,sceneReady])
+  // 礼物图改由 index.html 里的 <link rel="preload" as="image"> 预载（见 index.html 注释），
+  // 这里不再重复发起：慢网里那次请求会排在会卡住的通道上，反而让人看见一块空白。
   useEffect(()=>{world.current?.photos(photos)},[defaults,removed,uploads,gift])
 
   async function uploadPhotos(files) {
