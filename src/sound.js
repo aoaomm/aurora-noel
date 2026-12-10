@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 
-export const defaultTrack='https://nobody-r.github.io/christmas-tree/audio/christmas-by-ikson.mp3'
-const fallbackTrack=import.meta.env.BASE_URL+'audio/silent-night-music-box.mp3'
+/* 默认曲换成本地那首音乐盒（400KB，同源、跟着 CDN 一起缓存）。
+   原来默认的是别人 GitHub Pages 上那首《Christmas by Ikson》——6.87MB，
+   而且在 preload="auto" 下会跟 3D 包抢带宽：慢网里 6.9MB 反过来把树拖到十几秒才出来。
+   现在把它降级成兜底曲（本地文件放不出来时才去拿）。 */
+export const defaultTrack=import.meta.env.BASE_URL+'audio/silent-night-music-box.mp3'
+const fallbackTrack='https://nobody-r.github.io/christmas-tree/audio/christmas-by-ikson.mp3'
 
 export function useSound(level) {
   const element=useRef(null), graph=useRef(null), requested=useRef(true), revision=useRef(0), localUrl=useRef(null)
   const [playing,setPlaying]=useState(false)
   const [blocked,setBlocked]=useState(false)
-  const [title,setTitle]=useState('Christmas by Ikson')
+  const [title,setTitle]=useState('Silent Night · Music Box')
   const [failed,setFailed]=useState(false)
   const [file,setFile]=useState(null)
 
@@ -62,7 +66,7 @@ export function useSound(level) {
   }
   // 好友分享的音乐拿不到时退回默认曲，别让收礼人一点声音都没有
   function fallback() {
-    setTitle('Christmas by Ikson')
+    setTitle('Silent Night · Music Box')
     play(true)
   }
 
@@ -103,7 +107,7 @@ export function useSound(level) {
       setPlaying(false)
       if(audio.src===defaultTrack) {
         audio.src=fallbackTrack
-        setTitle('Silent Night · Music Box')
+        setTitle('Christmas by Ikson')
         if(requested.current)play()
       }else setFailed(true)
     }

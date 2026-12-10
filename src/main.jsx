@@ -524,9 +524,11 @@ function App() {
   useEffect(()=>{world.current?.gift(openGift?.id||null)},[openGift])
   // 三张礼物图提前暖好：卡片是弹出才挂 <img> 的，不预载的话点开那一下图还没到，
   // 纸卡上会先露出一块空的深色底
+  // 等树出来了再预热礼物图：三张 webp 一共 260KB，抢在 3D 包前面下载只会拖慢开场
   useEffect(()=>{
+    if(!sceneReady)return
     for(const item of gifts){ const image=new Image(); image.src=item.image }
-  },[gifts])
+  },[gifts,sceneReady])
   useEffect(()=>{world.current?.photos(photos)},[defaults,removed,uploads,gift])
 
   async function uploadPhotos(files) {
