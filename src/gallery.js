@@ -148,13 +148,23 @@ export function makeGallery(reduce, renderer) {
   )
 
   // 黄金角螺旋的前两张几乎都落在 x≈0（一前一后），背面那张会被树整个挡住。
-  // 所以前 4 张改成排在树的前半圈（±54°）上，按总数均分——只传 2 张时正好一左一右，
-  // 第 5 张起再回到黄金角绕到背面，照片多的时候依旧均匀。
-  const FRONT_ARC = 4, ARC_HALF = .95
+  // 所以前 4 张改成排在树的前半圈（±54°）上，按总数均分——只传 2 张时正好一左一右。
+  //
+  // 背面那几张原来直接回到黄金角，撞了：index 5 算出来是 5×2.4+.53 ≈ 12.53，
+  // 绕回一圈正好落在 0 rad——夹在正面第 2、3 张（±0.32）正中间，
+  // 三张同在半径 8 的环上、相邻只差 0.32 rad（约 18°），从侧面看过去两张就叠在一起了。
+  // 所以背面 4 张以内也改成在树后方 ±0.95 的弧上均分：相邻 0.63 rad，
+  // 离正面最近的那张也有 1.24 rad 的空档。超过 8 张才回到黄金角（照片很多时它更均匀）。
+  const FRONT_ARC = 4, ARC_HALF = .95, BACK_HALF = .95
   function angleFor(position, total, index) {
     if (position < FRONT_ARC) {
       const slots = Math.min(FRONT_ARC, Math.max(2, total))
       return -ARC_HALF + (position / (slots - 1)) * ARC_HALF * 2
+    }
+    const back = total - FRONT_ARC
+    if (back > 0 && back <= 4) {
+      if (back === 1) return Math.PI
+      return Math.PI - BACK_HALF + ((position - FRONT_ARC) / (back - 1)) * BACK_HALF * 2
     }
     return index * 2.399963 + .53
   }
