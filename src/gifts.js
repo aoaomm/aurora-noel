@@ -9,20 +9,29 @@ import * as T from 'three'
    角度避开相框：默认 8 张相框的前四张排在 ±0.95 内，礼盒不站在那几条正线上。
    高度也错开高度带：相框占的是 -3.67~1.13，礼盒在 -0.25~3.30，各占一层不打架。
 
-   2026-12-10 起三只不再排成一横排，改成**用高度拉开**（-0.25 / 3.30 / 1.05）：
-   世界坐标里它们本来就散着，投到屏幕上却几乎等高，读起来是"一排挂着的盒子"。
-   另外围巾那只（gift-2）被放到树的**背面**（约 173°）——正面看不见，
-   绕到树后面才拿得到，算一个藏起来的彩蛋。
+   2026-12-10 三只的排法定成**关于树镜像对称**：红方盒与紫六角盒一左一右、同一圈半径、
+   方位角互为相反数（∓0.95 rad，即 ±54°），奶油礼帽盒（gift-2）正好落在它们的对称面上
+   ——也就是树的正后方（π）。三只高度错开（-0.30 / 1.15 / 3.25），
+   所以正对镜头时不是一横排，而是一个"V"。
 
-   它们不挂在 tree.root 上跟树自转：树每圈约 52 秒，跟转的话礼物有一半时间躲到树背后
-   （相框躲得起，礼物躲不起）。所以位置固定在树前这一面，只自己轻轻摆动。 */
+   围着树一起转（挂在 tree.root 下，见 scene.js）：树每圈约 52 秒，三只跟着绕，
+   背面那只自己会转到正面来。原来怕礼物躲到树背后所以不跟转，现在就是要它转——
+   转了才有"礼物在等你绕树找它"的意思。
+
+   代价是转到背面时射线会先穿过树冠，而 raycast 只测礼盒本身（不测树）。
+   所以 pick() 里加了一层圆锥遮挡判断：被树挡住的那只不算命中，看不见的盒子点不开。 */
 
 const slots = [
-  { id: 'gift-1', shape: 'tall', angle: -.86, radius: 7.35, y: -.25, spin: .26, scale: 1.06 },
-  // 围巾这只挪到树的背面（约 173°）：正对着看不见，绕到后面才拿得到
-  { id: 'gift-2', shape: 'hat', angle: 3.02, radius: 7.60, y: 3.30, spin: -.14, scale: 1.08 },
-  { id: 'gift-3', shape: 'hex', angle: .82, radius: 7.15, y: 1.05, spin: .44, scale: 1.04 },
+  // ∓1.50：正好落在相框之间的空档里（正面 8 张相框排到 ±0.95，再往外到 ±2.19 是空的）。
+  // 原来站在 ∓0.86 / ∓0.82，两只的方位刚好和相框重合，转到侧面就贴在人脸上了。
+  { id: 'gift-1', shape: 'tall', angle: -1.50, radius: 7.30, y: -.30, spin: .26, scale: 1.06 },
+  // 礼帽盒站在左右两只的对称面上：正后方 π（那里夹在两张背面相框中间，也是个空档）
+  { id: 'gift-2', shape: 'hat', angle: Math.PI, radius: 7.30, y: 3.30, spin: -.14, scale: 1.08 },
+  { id: 'gift-3', shape: 'hex', angle: 1.50, radius: 7.30, y: 1.15, spin: .44, scale: 1.04 },
 ]
+
+// 树冠的近似轮廓（与 tree.js 的 startY / height / radius 对齐）：用来判断"这只盒子是不是在树背后"
+const CROWN_BASE_Y = -5.5, CROWN_TOP_Y = 7.6, CROWN_RADIUS = 5.15
 
 function paper(color, lift = 0) {
   // 纸的底色都很深，纯靠灯光在夜景里会糊成一团黑。加一点同色自发光把暗部提上来，
@@ -230,12 +239,32 @@ export function makeGifts(lite, reduce) {
   }
   place()
 
+  // 沿视线采样，看这条线有没有穿过树冠。半径再收 15%：宁可少挡一点，
+  // 也不能把看得见的盒子误判成"点不着"——漏挡只是偶尔能点到躲在树后的盒子，
+  // 误挡是点了没反应，后者更糟。
+  const probe = new T.Vector3()
+  function hidden(camera, point) {
+    const from = camera.position
+    for (let i = 1; i < 20; i++) {
+      probe.lerpVectors(from, point, i / 20)
+      if (probe.y <= CROWN_BASE_Y || probe.y >= CROWN_TOP_Y) continue
+      const shrink = (CROWN_TOP_Y - probe.y) / (CROWN_TOP_Y - CROWN_BASE_Y)
+      if (Math.hypot(probe.x, probe.z) < CROWN_RADIUS * Math.pow(shrink, .82) * .85) return true
+    }
+    return false
+  }
+
   function pick(camera, x, y) {
     root.updateWorldMatrix(true, true)
     ray.setFromCamera(pointer.set(x, y), camera)
     hits.length = 0
     ray.intersectObjects(hitMeshes, false, hits)
-    return hits[0]?.object.userData.giftId ?? null
+    // raycast 里只有礼盒、没有树，所以转到背面那只也会被命中。按远近逐个看，
+    // 跳过被树冠挡住的，返回第一只真正看得见的。
+    for (const hit of hits) {
+      if (!hidden(camera, hit.point)) return hit.object.userData.giftId ?? null
+    }
+    return null
   }
 
   function frame(camera, input, time, dt) {
@@ -305,8 +334,9 @@ export function makeGifts(lite, reduce) {
     resize(narrow) {
       // 跟着相框那一圈的窄屏比例走：半径 ×.62、高度 ×.70。
       // 竖屏水平半视角只有 9.5° 左右，不缩环的话最外侧那只直接飞到画面外。
-      // 窄屏只缩半径、不动方位：半径和方位一起压的话三只会在中间挤成一团，标签也叠在一起
-      const nextRadius = narrow ? .72 : 1
+      // 2026-12-10 两只的方位挪到 ∓1.50 之后更靠两侧了，半径比例也从 .72 收到 .62
+      // （原来是 .72，红盒的锚点投到 390 宽的屏上是 x=26，半个身子在画面外）。
+      const nextRadius = narrow ? .62 : 1
       const nextSize = narrow ? 1.00 : 1
       const nextSpread = narrow ? 1 : 1
       const nextLift = narrow ? .78 : 1

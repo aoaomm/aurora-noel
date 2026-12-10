@@ -256,13 +256,14 @@ export function createWorld(element, options) {
   const sky=makeSky(lite)
   const tree=makeTree(lite,config)
   const gallery=makeGallery(reduce,renderer)
-  tree.root.add(gallery.root)
-  // 礼物盒挂在场景根上而不是 tree.root 上：树会慢慢自转，礼物盒是摆在雪地里的，不该跟着转
+  // 相框和礼盒都挂在 tree.root 下：跟着树一起转。两边转速相同、相对位置固定，
+  // 所以绕多少度都不会互相抢位置（礼盒半径 7.3、相框 8，本来就差一圈）。
   const giftBoxes=makeGifts(lite,reduce)
+  tree.root.add(gallery.root,giftBoxes.root)
   const snow=snowfall(lite)
   const field=ground()
   const fieldGlints=glints(lite)
-  scene.add(tree.root,snow,field.group,fieldGlints,giftBoxes.root)
+  scene.add(tree.root,snow,field.group,fieldGlints)
   // 地面反照率上来了：半球光的"地面色"要跟着提亮，否则树底会挂在白雪上一片死黑
   // 顺带偏暖一点——雪面把树上的灯反上来，枝条底部是暖的
   scene.add(new T.HemisphereLight('#b0e2f4','#9c9080',1.18))
