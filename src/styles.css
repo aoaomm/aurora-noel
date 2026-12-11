@@ -135,6 +135,9 @@ button svg{flex:none}
 @keyframes share-spin{to{transform:rotate(360deg)}}
 .gallery-panel p,.notice,.help-list p{font-size:13px;line-height:1.6;color:#c1d3d2}
 .notice{color:#f5cb94!important;margin:8px 0 0}
+/* 音乐面板底部那行说明：「换回默认曲」沿用 .secondary 的外观，只补间距与图标对齐 */
+.hint{margin:9px 0 0;font-size:11.5px!important;line-height:1.6;color:#8fa2a4!important}
+.track-remove{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:11.5px}
 .gallery-note{margin:9px 0 0;padding:8px 10px;border-left:2px solid #7fb9a8;border-radius:0 5px 5px 0;background:#122b2c;font-size:12px!important;line-height:1.55;color:#a9c9c2!important}
 .gallery-empty{margin:18px 0 0;text-align:center;color:#93a9aa}
 .gallery-grid{margin-top:15px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}

@@ -140,7 +140,10 @@ function Settings({settings,setSettings,mode,setMode,sound}) {
         <div className="track-meta"><span>当前曲目</span><strong title={sound.title}>{sound.title}</strong></div>
       </div>
       {sound.failed&&<p className="notice" role="status">曲目无法播放，请试试其他音频文件。</p>}
-      <FileButton accept="audio/*" onFiles={files=>sound.upload(files[0])}><Upload size={15}/> 上传本地音乐</FileButton>
+      {sound.error&&<p className="notice" role="status">{sound.error}</p>}
+      <FileButton accept=".mp3,.m4a,.aac,.wav,.ogg,.flac,audio/*" onFiles={files=>sound.upload(files[0])}><Upload size={15}/> 上传本地音乐</FileButton>
+      {sound.ownFile&&<button type="button" className="secondary track-remove" onClick={sound.removeTrack}><Trash2 size={14}/> 换回默认曲</button>}
+      <p className="hint">上传的曲只存在这台浏览器里，刷新不会丢。做分享链接时会一起带过去（18MB 以内）。</p>
     </section>
     <section className="panel-section">
       <h3>展示模式</h3>
@@ -488,6 +491,9 @@ function App() {
     ;(async()=>{
       let items=[]
       try{ items=await photoStorage('getAll') }catch{ return }
+      // 同一个库里还存着"自己上传的音乐"那条记录（kind:'audio'），
+      // 它不是照片，别拿去生成缩略图
+      items=items.filter(item=>item.kind!=='audio')
       const hydrated=await Promise.all(items.map(async item=>{
         const url=URL.createObjectURL(item.blob)
         urls.add(url)
