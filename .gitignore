@@ -16,3 +16,6 @@ package-lock.json
 # 要恢复成"仓库完整"，删掉下面这行即可——但那等于公开这些照片。
 public/photos/
 
+
+# wrangler 本地状态缓存
+.wrangler/
