@@ -6,7 +6,7 @@ import {
   TreePine, Upload, X,
 } from 'lucide-react'
 import { dateCountdown, defaultGifts, defaultPhotos, localRead, localWrite, photoStorage, preset } from './data'
-import { defaultTrack, useSound } from './sound'
+import { useSound } from './sound'
 import { HandController } from './hand'
 import { Card } from './card'
 import { Letter } from './letter'
@@ -650,7 +650,9 @@ function App() {
   return <div className="app" data-lite={lite} data-live={revealing} data-ready={sceneReady} onPointerDownCapture={event=>{
     if(!event.target.closest('[data-sound-toggle]'))sound.unlock()
   }}>
-    <audio ref={sound.element} src={defaultTrack} crossOrigin="anonymous" preload="auto" loop/>
+    {/* 不挂 src：默认曲由 musicbox.js 现场合成，这个元素只负责放"自己上传的 / 好友分享的"音频。
+        preload 留在 none，免得那个 398KB 的兜底 mp3 跟 3D 包抢首屏带宽。 */}
+    <audio ref={sound.element} crossOrigin="anonymous" preload="none" loop/>
     <div className="world" ref={view}/>
     {revealing&&<>
       <div className="scene-shade" aria-hidden="true"/>
