@@ -26,30 +26,34 @@ function loadTrack() {
     .catch(() => null)
 }
 
-/* 默认曲：程序化音乐盒，Jingle Bells，72 BPM，现场合成。
+/* 默认曲：Ulli Bögershausen 的《We Wish You a Merry Christmas》（4.3MB / 320kbps / 1:32）。
 
-   原来是 `public/audio/silent-night-music-box.mp3`（398KB、40.8 秒、24kHz / 80kbps 单声道）。
-   换成合成的原因：
-   - 那首采样率只有 24kHz，音乐盒的金属泛音全被砍在 12kHz 以上，听上去发闷；
-   - 40 秒循环，接缝落在乐句中间，每圈都听得见"跳回来"；
-   - 想换慢版 Jingle Bells，现成录音（Kevin MacLeod）是 3.3MB / 319kbps，
-     而本机没有 ffmpeg，压不了也裁不了——这页之前为带宽吃过大亏
-     （原来 6.87MB 的 Ikson 把 3D 包拖到十几秒才出来，才换成的 398KB）。
-   合成之后：0 字节下载、无版权无署名、循环无缝、速度写在代码里（BPM 常量）。
+   2026-12-11 之前这里是现场合成的音乐盒（Jingle Bells, 72 BPM）。换成这个的原因很直接：
+   小狼要这首，而"自己上传"这条路在手机上走不通——窄屏那套 UI 是给收礼人看的，
+   编辑入口（圣诞布置 / 相册 / 定制祝福）被整段收掉了，手机上根本没有上传入口。
+   要让他自己的手机也听到，只能让它成为页面自带的曲目。
 
-   mp3 仍然留着，只在 Web Audio 不可用时兜底；preload 已改成 none，不抢首屏带宽。 */
-export const defaultTrack=import.meta.env.BASE_URL+'audio/silent-night-music-box.mp3'
-const fallbackTrack='https://nobody-r.github.io/christmas-tree/audio/christmas-by-ikson.mp3'
+   文件在 public/audio/we-wish-you-a-merry-christmas.mp3，被 .gitignore 挡在仓库外，
+   只随 wrangler 部署上传到 Cloudflare Pages。
+
+   ⚠️ 这是 Laika Records 2012 年的商业录音，托管在这台公开可访问的站点上属于未授权使用。
+   只做私人礼物用途；要撤掉就把本文件的 defaultTrack 改回音乐盒（下面那句注释有具体做法）。
+
+   合成音乐盒（musicbox.js）仍然留着，作为 Web Audio 可用但音频文件加载失败时的兜底。 */
+export const defaultTrack=import.meta.env.BASE_URL+'audio/we-wish-you-a-merry-christmas.mp3'
+const DEFAULT_TITLE='We Wish You a Merry Christmas'
+const BOX_TITLE='Jingle Bells · Music Box'
 
 export function useSound(level) {
   const element=useRef(null), graph=useRef(null), requested=useRef(true), revision=useRef(0), localUrl=useRef(null)
-  // 'box' = 合成音乐盒；'file' = <audio> 里的东西（自己上传的 / 好友分享的）
-  const mode=useRef('box')
+  // 'file' = <audio> 里的东西（默认曲 / 自己上传的 / 好友分享的）
+  // 'box'  = 合成音乐盒，只在音频文件加载失败时兜底
+  const mode=useRef('file')
   // 好友分享里已经指定了音乐的话，启动时别拿本机存的曲去盖掉它
   const shared=useRef(false)
   const [playing,setPlaying]=useState(false)
   const [blocked,setBlocked]=useState(false)
-  const [title,setTitle]=useState('Jingle Bells · Music Box')
+  const [title,setTitle]=useState(DEFAULT_TITLE)
   const [failed,setFailed]=useState(false)
   const [error,setError]=useState('')
   // 当前放的是不是"自己传上来的"——只有它会显示"换回默认曲"
@@ -132,11 +136,22 @@ export function useSound(level) {
     if(!requested.current || already)return
     play(true)
   }
-  // 好友分享的音乐拿不到时退回默认曲，别让收礼人一点声音都没有
+  // 好友分享的音乐拉不下来时退回默认曲（不是音乐盒——默认曲现在是这首 mp3）
   function fallback() {
+    mode.current='file'
+    setOwnFile(false)
+    setTitle(DEFAULT_TITLE)
+    const audio=element.current
+    if(audio&&audio.src!==defaultTrack){ audio.src=defaultTrack; try{audio.load()}catch{} }
+    requested.current=true
+    play(true)
+  }
+  // 默认曲本身放不出来（文件缺失 / 编码不支持）才退到合成音乐盒
+  function toBox() {
     mode.current='box'
     setOwnFile(false)
-    setTitle('Jingle Bells · Music Box')
+    setTitle(BOX_TITLE)
+    element.current?.pause()
     play(true)
   }
 
@@ -192,13 +207,15 @@ export function useSound(level) {
     if(localUrl.current)URL.revokeObjectURL(localUrl.current)
     localUrl.current=null
     const audio=element.current
-    if(audio){ audio.pause(); audio.removeAttribute('src'); audio.load() }
-    mode.current='box'
+    // 换回默认曲 = 换成站点自带的那首 mp3，不是音乐盒
+    if(audio){ audio.pause(); audio.src=defaultTrack; try{audio.load()}catch{} }
+    mode.current='file'
     setFile(null)
     setOwnFile(false)
-    setTitle('Jingle Bells · Music Box')
+    setTitle(DEFAULT_TITLE)
     setFailed(false)
     setError('')
+    requested.current=true
     play(true)
   }
   function setSource(url,name='好友分享的音乐') {
@@ -232,10 +249,10 @@ export function useSound(level) {
     const stop=()=>setPlaying(false)
     const error=()=>{
       setPlaying(false)
-      if(audio.src===defaultTrack) {
-        audio.src=fallbackTrack
-        setTitle('Christmas by Ikson')
-        if(requested.current)play()
+      // 默认曲放不出来（文件没上传上去 / 编码不支持）→ 退到合成音乐盒，
+      // 别让整页变成静音。其它来源出错就照实提示。
+      if(audio.src===defaultTrack||audio.src.endsWith('/we-wish-you-a-merry-christmas.mp3')) {
+        toBox()
       }else setFailed(true)
     }
     audio.addEventListener('playing',start)

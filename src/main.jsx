@@ -6,7 +6,7 @@ import {
   TreePine, Upload, X,
 } from 'lucide-react'
 import { dateCountdown, defaultGifts, defaultPhotos, localRead, localWrite, photoStorage, preset } from './data'
-import { useSound } from './sound'
+import { defaultTrack, useSound } from './sound'
 import { HandController } from './hand'
 import { Card } from './card'
 import { Letter } from './letter'
@@ -263,7 +263,7 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
     <section className="panel-section">
       <h3>分享给朋友</h3>
       <p className="share-hint">把祝福语和相册里的 {photos.length} 张照片打包成一个链接，朋友点开就能看到你的圣诞树。链接 30 天内有效。</p>
-      <p className="share-hint">{audioFile?`会同步当前音乐：${audioTitle}${audioFile.size>MAX_AUDIO_BYTES?`（超过 ${MAX_AUDIO_LABEL}，无法同步）`:''}`:'没有上传自定义音乐，朋友会听到默认曲目。'}</p>
+      <p className="share-hint">{audioFile?`会同步当前音乐：${audioTitle}${audioFile.size>MAX_AUDIO_BYTES?`（超过 ${MAX_AUDIO_LABEL}，无法同步）`:''}`:`没有另外上传音乐，朋友打开会听到站点自带的《${audioTitle}》`}</p>
       <button type="button" className="primary share-generate" onClick={generate} disabled={busy}>
         {busy?<Loader2 className="share-spin" size={16}/>:<Share2 size={16}/>}{busy?'正在生成…':'生成分享链接'}
       </button>
@@ -656,9 +656,10 @@ function App() {
   return <div className="app" data-lite={lite} data-live={revealing} data-ready={sceneReady} onPointerDownCapture={event=>{
     if(!event.target.closest('[data-sound-toggle]'))sound.unlock()
   }}>
-    {/* 不挂 src：默认曲由 musicbox.js 现场合成，这个元素只负责放"自己上传的 / 好友分享的"音频。
-        preload 留在 none，免得那个 398KB 的兜底 mp3 跟 3D 包抢首屏带宽。 */}
-    <audio ref={sound.element} crossOrigin="anonymous" preload="none" loop/>
+    {/* 默认曲是站点自带的那首 mp3（public/audio/，不进 git 只随部署上传）。
+        preload 用 metadata：先把头部几十 KB 拿下来，首屏不被 4.3MB 的音频抢带宽，
+        用户点开贺卡时再边下边播。 */}
+    <audio ref={sound.element} src={defaultTrack} preload="metadata" loop/>
     <div className="world" ref={view}/>
     {revealing&&<>
       <div className="scene-shade" aria-hidden="true"/>
