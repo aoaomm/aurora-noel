@@ -65,7 +65,9 @@ const giftImage = file => import.meta.env.BASE_URL + 'gifts/' + file
 export function defaultGifts() {
   return [
     { id: 'gift-1', name: '护手霜', code: '141-1-3203', image: giftImage('gift-1.webp') },
-    { id: 'gift-2', name: '围巾', code: '79053739780117', codeLabel: '运单号', image: giftImage('gift-2.webp') },
+    // 围巾走快递，本来只有运单号（79053739780117），后来取件码出来了就用取件码——
+    // 去驿站要看的是这串，运单号反而会让人拿错。codeLabel 留空即默认"取件码"。
+    { id: 'gift-2', name: '围巾', code: '12-1-0117', image: giftImage('gift-2.webp') },
     // 第三只不放取件码，放的是一张车票：票面信息就是"我怎么去见你"这件事本身
     {
       id: 'gift-3', name: '小狼', image: giftImage('gift-3.webp'),
