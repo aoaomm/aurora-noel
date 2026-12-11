@@ -289,9 +289,9 @@ function Gallery({items,upload,remove,notice,readOnly,builtInsHidden}) {
   },[opened])
   return <>
   <div className="gallery-panel">
-    <p>{readOnly?'这是好友分享的相册，照片不会保存到你的浏览器。':'添加照片后，相框会出现在树旁。照片仅保存在当前浏览器。'}</p>
+    <p>{readOnly?'这是好友分享的相册，照片不会保存到你的浏览器。':'相框里默认是八张内置照片。上传你自己的照片会替换它们，上传的只保存在当前浏览器。'}</p>
     {!readOnly&&<FileButton accept="image/jpeg,image/png,image/webp" multiple onFiles={upload}><ImagePlus size={16}/> 上传照片</FileButton>}
-    {builtInsHidden&&<p className="gallery-note">内置的 8 张插画已自动收起，相框只放你自己的照片。删光上传的照片它们会回来。</p>}
+    {builtInsHidden&&<p className="gallery-note">内置的 8 张照片已自动收起，相框只放你自己的照片。删光上传的照片它们会回来。</p>}
     {notice&&<p className="notice" role="status">{notice}</p>}
     <div className="gallery-grid">
       {items.map(item=><figure className="gallery-tile" key={item.id}>
@@ -315,7 +315,7 @@ function Help() {
   return <div className="help-list">
     <p><Mouse size={19}/><span><strong>旋转和缩放</strong>拖动画面旋转，滚轮或双指缩放。</span></p>
     <p><Sparkles size={19}/><span><strong>星光绽放</strong>按住画面让星光散开，松手后回到树上。</span></p>
-    <p><Gift size={19}/><span><strong>打开礼盒</strong>树前雪地上摆着三只礼盒，点一下会弹出一张卡片。</span></p>
+    <p><Gift size={19}/><span><strong>打开礼盒</strong>树周围飘着三只礼盒，点一下会弹出一张卡片。有一只转到了树背后，转动画面或等它自己转回来。</span></p>
     <p><Images size={19}/><span><strong>查看照片</strong>悬停或轻点相框可翻转拉近。用拇指和食指捏合可抓住照片，分开手指可放回。</span></p>
     <p className="help-hand"><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，用食指移动光标，张开手掌或捏合绽放星光。</span></p>
   </div>
@@ -718,7 +718,10 @@ function App() {
       {panel&&<Panel key={panel} kind={panel} close={()=>setPanel(null)}>
         {panel==='settings'&&<Settings settings={settings} setSettings={setSettings} mode={mode} setMode={setMode} sound={sound}/>}
         {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} notice={notice} readOnly={giftActive} builtInsHidden={builtInsHidden}/>}
-        {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
+        {/* 这里以前传的是 uploads（只有手动上传的），内置照片一律被挡在分享之外。
+            内置换成真实照片以后，那八张就是"要送出去的东西"，所以改成传 photos：
+            有上传就用上传的，没有就用内置的，跟相框里看到的完全一致。 */}
+        {panel==='name'&&<BlessingForm name={name} message={message} photos={photos} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
         {panel==='help'&&<Help/>}
       </Panel>}
     </>}

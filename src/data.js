@@ -1,5 +1,3 @@
-import { random } from './random'
-
 const database = 'christmas-tree'
 const store = 'gallery'
 export function photoStorage(action, value) {
@@ -20,58 +18,37 @@ export function photoStorage(action, value) {
   })
 }
 
-const palettes=[
-  ['#162c36','#37666b','#badcd3','#f5d7a1'],
-  ['#301b39','#77425a','#d99894','#f1c393'],
-  ['#102746','#305b7a','#a4c9d5','#dfdafa'],
-  ['#15302f','#406553','#96b7a2','#e9ce93'],
+/* ---------- 内置的八张照片 ----------
+   2026-12-11 换掉了原来那八张用 canvas 生成的星空插画，改成真实照片。
+   图在 public/photos/，方形、最长边不超过 1024、webp，八张合计约 700KB。
+
+   ⚠️ 这里的数组顺序就是相框里的方位顺序，不是随便排的：
+   gallery.js 的 angleFor 按"第几张"分方位 —— 前 4 张落在树正面那半圈
+   （-0.95 ~ 0.95 rad），一开始就看得见；第 5~8 张落在背面弧（2.19 ~ 4.09 rad），
+   要绕到树后面才看到（树自转一圈约 52 秒，转过来也会到正面）。
+   所以想换哪张先露面，改这个数组的顺序就行，不用碰方位代码。
+
+   name 是相册面板里的小标题（收礼人看不到，那边是只读的）。 */
+const photoImage = file => import.meta.env.BASE_URL + 'photos/' + file
+
+const PHOTOS = [
+  { id: 'photo-1', file: 'photo-01.webp', name: '雪地' },
+  { id: 'photo-2', file: 'photo-02.webp', name: '暖光' },
+  { id: 'photo-3', file: 'photo-03.webp', name: '笑' },
+  { id: 'photo-4', file: 'photo-04.webp', name: '路上' },
+  { id: 'photo-5', file: 'photo-05.webp', name: '幕前' },
+  { id: 'photo-6', file: 'photo-06.webp', name: '教室' },
+  { id: 'photo-7', file: 'photo-07.webp', name: '车里' },
+  { id: 'photo-8', file: 'photo-08.webp', name: '合影' },
 ]
+
 export function defaultPhotos() {
-  return palettes.concat(palettes).map(([night,dusk,snow,moon],index)=>{
-    const canvas=document.createElement('canvas')
-    const size=360
-    canvas.width=canvas.height=size
-    const c=canvas.getContext('2d')
-    const r=random(index+891)
-    const bg=c.createLinearGradient(0,0,0,size)
-    bg.addColorStop(0,night)
-    bg.addColorStop(.76,dusk)
-    bg.addColorStop(1,snow)
-    c.fillStyle=bg
-    c.fillRect(0,0,size,size)
-    c.fillStyle=moon
-    for(let i=0;i<85;i++){
-      c.globalAlpha=.12+r()*.64
-      c.fillRect(r()*size,r()*210,.6+r()*1.7,.6+r()*1.7)
-    }
-    c.globalAlpha=1
-    c.beginPath()
-    c.arc(81+r()*200,83+r()*61,21+r()*22,0,Math.PI*2)
-    c.fill()
-    for(let j=0;j<3;j++){
-      c.fillStyle=j===2?night:j===1?dusk:snow
-      c.globalAlpha=.78+j*.08
-      c.beginPath()
-      c.moveTo(-40,243+j*24)
-      for(let x=-35;x<410;x+=28+r()*43){
-        c.lineTo(x,215+j*26-r()*(85-j*20))
-        c.lineTo(x+30,245+j*20-r()*31)
-      }
-      c.lineTo(390,360)
-      c.lineTo(0,360)
-      c.fill()
-    }
-    c.globalAlpha=1
-    c.strokeStyle=moon
-    c.lineWidth=1
-    c.strokeRect(15,15,330,330)
-    c.fillStyle='#fff2d3'
-    c.font='11px Georgia'
-    c.textAlign='center'
-    c.letterSpacing='3px'
-    c.fillText('CHRISTMAS '+String(index+1).padStart(2,'0'),180,322)
-    return {id:'default-'+(index+1),name:'冬夜 '+(index+1),url:canvas.toDataURL('image/webp',.84),default:true}
-  })
+  return PHOTOS.map(photo => ({
+    id: photo.id,
+    name: photo.name,
+    url: photoImage(photo.file),
+    default: true,
+  }))
 }
 
 /* ---------- 三只礼物盒的卡片 ----------

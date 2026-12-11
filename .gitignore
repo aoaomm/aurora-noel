@@ -8,3 +8,11 @@ public/mediapipe/
 .DS_Store
 Thumbs.db
 package-lock.json
+
+# 相框里的八张真实照片：这是公开仓库，照片里是本人和同学的脸，
+# 一旦提交进 git 历史就几乎不可能真正撤回（会被 clone、fork、快照）。
+# 所以只让它们通过 wrangler 上传到 Cloudflare Pages，不留在仓库里。
+# 代价：别人 clone 下来重新 build 会缺这八张，相框是深色空板。
+# 要恢复成"仓库完整"，删掉下面这行即可——但那等于公开这些照片。
+public/photos/
+

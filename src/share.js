@@ -39,8 +39,18 @@ export async function createShareLink({ name, message, removed, photos, audioFil
   const payloadPhotos = []
   for (let index = 0; index < photos.length; index++) {
     const item = photos[index]
-    if (!item.blob) continue
-    const data = await compressPhoto(item.blob)
+    // 上传的照片带 File 对象；站点内置的那八张只有 url（图打包在 public/photos 里）。
+    // 这里以前是 `if (!item.blob) continue`，结果内置照片全被跳过，
+    // 分享出去的链接里一张照片都没有——所以先把内置图取回来再用同一套压。
+    let blob = item.blob
+    if (!blob && item.url) {
+      try {
+        const response = await fetch(item.url)
+        if (response.ok) blob = await response.blob()
+      } catch {}
+    }
+    if (!blob) continue
+    const data = await compressPhoto(blob)
     if (data.length > MAX_PHOTO_CHARS) throw new Error('photo-too-large')
     payloadPhotos.push({ name: item.name, data })
     onProgress?.(index + 1, photos.length)
