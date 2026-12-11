@@ -19,3 +19,12 @@ public/photos/
 
 # wrangler 本地状态缓存
 .wrangler/
+
+# 礼物实拍图（护手霜 / 围巾 / 礼物盒）：礼物是什么不能提前被人从 GitHub 看到
+public/gifts/
+
+# 「致 咪咪」的墨迹图：私人称呼，不公开
+public/card/
+
+# 背景音乐：第三方录音来源不明，且换曲会替换文件，不进仓库
+public/audio/
