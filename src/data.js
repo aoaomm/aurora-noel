@@ -77,6 +77,8 @@ export function defaultPhotos() {
 /* ---------- 三只礼物盒的卡片 ----------
    三个 id 要和 gifts.js 里的 slot 对上（礼物盒 → 卡片的唯一线索）。
    name 是卡片上那行礼物名；code 是取件码，留空则卡片底部显示"稍后公布"；
+   codeLabel 改那行小字，默认"取件码"——围巾走的是快递，写的是运单号，
+   所以它单独传"运单号"，不然一个 14 位单号顶着"取件码"的帽子会让人去驿站白跑。
    ticket 是车票（有它就不显示取件码，改成一块票面：车次 / 两站 / 两段时间）。
    image 走 public/gifts/ 下的图，用 import.meta.env.BASE_URL 拼，
    这样部署到子路径时也不会找不到。 */
@@ -86,7 +88,7 @@ const giftImage = file => import.meta.env.BASE_URL + 'gifts/' + file
 export function defaultGifts() {
   return [
     { id: 'gift-1', name: '护手霜', code: '141-1-3203', image: giftImage('gift-1.webp') },
-    { id: 'gift-2', name: '围巾', code: '', image: giftImage('gift-2.webp') },
+    { id: 'gift-2', name: '围巾', code: '79053739780117', codeLabel: '运单号', image: giftImage('gift-2.webp') },
     // 第三只不放取件码，放的是一张车票：票面信息就是"我怎么去见你"这件事本身
     {
       id: 'gift-3', name: '小狼', image: giftImage('gift-3.webp'),

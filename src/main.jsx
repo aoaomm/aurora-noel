@@ -331,7 +331,7 @@ function GiftCard({ item, close }) {
     return ()=>window.removeEventListener('keydown',onKey)
   },[close])
   async function copyCode() {
-    // 车票就复制成一句能抄给别人的话；取件码就复制码本身
+    // 车票就复制成一句能抄给别人的话；取件码/运单号就复制码本身
     const text=item.ticket
       ? `${item.ticket.train} 次 ${item.ticket.depart} ${item.ticket.from} → ${item.ticket.arrive} ${item.ticket.to}`
       : item.code
@@ -341,6 +341,8 @@ function GiftCard({ item, close }) {
       setTimeout(()=>setCopied(false),1800)
     } catch {}
   }
+  // 围巾是快递寄的，那串是运单号不是驿站取件码，所以标签跟着数据走
+  const codeLabel=item.codeLabel||'取件码'
   return <div className="gift-layer" role="dialog" aria-modal="true" aria-label={'礼物：'+item.name} onClick={close}>
     <div className="gift-sheet" onClick={event=>event.stopPropagation()}>
       <button type="button" className="gift-close" aria-label="收起卡片" onClick={close}><X size={17}/></button>
@@ -385,9 +387,9 @@ function GiftCard({ item, close }) {
             </div>
           : item.code
           ? <div className="gift-code">
-              <span className="gift-code-label">取件码</span>
+              <span className="gift-code-label">{codeLabel}</span>
               <strong>{item.code}</strong>
-              <button type="button" className="gift-copy" aria-label="复制取件码" onClick={copyCode}>
+              <button type="button" className="gift-copy" aria-label={'复制'+codeLabel} onClick={copyCode}>
                 {copied?<Check size={14}/>:<Copy size={14}/>}
               </button>
             </div>
