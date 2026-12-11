@@ -95,7 +95,12 @@ button svg{flex:none}
 .track-play{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid #d9b27980;border-radius:8px;color:#fbe0af;background:#3b3429}
 .track-meta{display:grid;gap:4px;min-width:0}
 .track-meta span{font-size:10px;color:var(--soft)}
-.track-meta strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.track-meta strong{font-size:12px;line-height:1.4;font-weight:500;
+  /* 曲名经常是"艺术家 - 曲名"这种文件名，一行放不下。原来 nowrap 会把
+     "Ulli Bögershausen - We Wish You a Merry Christm…" 切在正中间，
+     虽然认得出是哪首，但只差十个像素，没必要掐断——让它换行，最多两行再省略 */
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+  overflow-wrap:anywhere}
 .secondary,.primary{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:37px;padding:7px 11px;border:1px solid #a4c6ce42;border-radius:7px;color:#ebefe5;background:#172e3d;font-size:12px}
 .secondary:hover{background:#26434e}
 .primary{border-color:#f3d7a6;background:#f0d2a0;color:#283138;font-weight:700}
