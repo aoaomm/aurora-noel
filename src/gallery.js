@@ -122,7 +122,7 @@ export function makeGallery(reduce, renderer) {
   const ray = new T.Raycaster()
   const pointer = new T.Vector2(), anchor = new T.Vector2()
   const releasePoint = new T.Vector2()
-  const desired = new T.Vector3(), preview = new T.Vector3()
+  const desired = new T.Vector3(), previewWorld = new T.Vector3(), scratch = new T.Vector3()
   const facing = new T.Quaternion(), desiredRotation = new T.Quaternion(), pitch = new T.Quaternion()
   const up = new T.Vector3(0, 1, 0)
   const envMap = frameEnvironment(renderer)
@@ -190,7 +190,9 @@ export function makeGallery(reduce, renderer) {
       frame.box.userData.id = item.id
       group.add(frame.pivot)
       root.add(group)
-      const card = {...frame, group, home, index, angle, id: item.id, flipTime: 1}
+      const card = {...frame, group, home, index, angle, id: item.id, flipTime: 1,
+        // 放大时按世界坐标缓动，需要自己记一份世界位置；wasActive 用来在切换瞬间对齐
+        worldPos: new T.Vector3(), wasActive: false}
       cards.set(item.id, card)
       // 3D 只用缩略图：原图（可能 12MP）直接贴会吃掉几十 MB 显存
       loader.load(item.texture || item.url, texture => {
@@ -286,21 +288,54 @@ export function makeGallery(reduce, renderer) {
     selected = selection
 
     root.getWorldQuaternion(facing).invert().multiply(camera.quaternion)
+    // 点开的照片要"整张完整落在屏幕里"，所以距离要按视口算，不能写死。
+    // 原来固定 5.4：桌面（宽高比 1.6）照片只占屏宽 32%，竖屏（宽高比 .46）却胀到 113%——
+    // 左右各被切一刀，而且右边切得比左边多，看着就是"照片偏右"。
+    // 现在按宽度、高度两条约束各算一个"刚好放得下"的距离，取远的那个：
+    // 桌面算出来仍是 5.4（观感不变），竖屏会被推远到让照片占屏宽 92%、两边各留 4%。
+    let hasPreview = false
     if (selected) {
-      preview.set(.10, -.14, -5.4).applyQuaternion(camera.quaternion).add(camera.position)
-      root.worldToLocal(preview)
+      const halfFov = Math.tan(T.MathUtils.degToRad(camera.fov / 2))
+      const fitted = 1.34 * restScale * 1.5
+      const fit = Math.max(5.4,
+        fitted / (2 * halfFov * .92),
+        fitted / (2 * halfFov * camera.aspect * .92))
+      // x 归零还不够：scene.js 用 setViewOffset 挪过整个取景（桌面右移 8.3%、手机左移 2%），
+      // 投影中心因此不在屏幕中线上。照片这时是画面里唯一的主体，必须正对屏幕中心，
+      // 所以把那段偏移换算回世界单位补上。
+      const view = camera.view
+      const recenter = view && view.enabled ? 2 * view.offsetX / view.fullWidth : 0
+      // 算成**世界坐标**存在这里，不再转成本地坐标。
+      // 照片的落点固定在"相机正前方"，而相机不动；相框却挂在会自转的 tree.root 底下。
+      // 原来的做法是转成本地坐标、再用 5.6/s 的缓动去追——追一个每秒转 0.12 弧度、
+      // 半径 31 个单位的目标，稳态就落后 0.7 个世界单位（手机上 100 多像素），
+      // 而且方向固定，看起来就是"照片被推到了一边"。改成在世界坐标里缓动，
+      // 目标静止，滞后自然消失。
+      previewWorld.set(recenter * fit * halfFov * camera.aspect, -.14 * fit / 5.4, -fit)
+        .applyQuaternion(camera.quaternion).add(camera.position)
+      hasPreview = true
     }
 
     const movement = 1 - Math.exp(-dt * 5.6)
     const alignment = 1 - Math.exp(-dt * 9)
     for (const card of cards.values()) {
       const active = card.id === selected
+      // 刚变成"正在看的那张"时，先把世界坐标对齐到它此刻的位置，后面才在世界坐标里缓动
+      if (active !== card.wasActive) {
+        card.wasActive = active
+        if (active) card.group.getWorldPosition(card.worldPos)
+      }
       desired.copy(card.home)
       if (!reduce) desired.y += Math.sin(time * .92 + card.index * 1.3) * .16
-      if (active) desired.copy(preview)
       const tilt = active ? 0 : Math.sin(orbitAngle + card.angle) * .36
       desiredRotation.copy(facing).multiply(pitch.setFromAxisAngle(up, tilt))
-      card.group.position.lerp(desired, movement)
+      // 正在看的那张走世界坐标缓动；其余仍按本地坐标回自己的家（家跟着树转，不该有滞后感）
+      if (active && hasPreview) {
+        card.worldPos.lerp(previewWorld, movement)
+        card.group.position.copy(root.worldToLocal(scratch.copy(card.worldPos)))
+      } else {
+        card.group.position.lerp(desired, movement)
+      }
       card.group.quaternion.slerp(desiredRotation, alignment)
       card.group.scale.setScalar(T.MathUtils.damp(card.group.scale.x, active ? restScale * 1.5 : restScale, 5.6, dt))
 
@@ -315,6 +350,18 @@ export function makeGallery(reduce, renderer) {
 
   return {
     root, update, frame, tap,
+    // 测试用：读出当前放大的是哪张、它这一帧实际渲染的世界坐标。
+    // 外部在两帧之间读 group.position 会差一帧（树在自转），这里给的是渲染所用的那个点。
+    probe: () => ({
+      selected,
+      cards: [...cards.values()].map(card => ({
+        id: card.id, scale: card.group.scale.x,
+        // world 是这一帧实际渲染所用的点（世界坐标）；groupWorld 是按当前矩阵即时算的，
+        // 只用来定位还没点开的小相框
+        world: card.worldPos.toArray(), local: card.group.position.toArray(),
+        groupWorld: card.group.getWorldPosition(new T.Vector3()).toArray(),
+      })),
+    }),
     // 窄屏水平视角只有桌面的一半，同半径会把两侧相框切掉半张，所以缩环 + 抬高
     resize(narrow) {
       const nextRadius = narrow ? .62 : 1

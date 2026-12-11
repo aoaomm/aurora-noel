@@ -344,7 +344,12 @@ export function createWorld(element, options) {
   function resize() {
     const w=element.clientWidth,h=element.clientHeight
     if(!w||!h)return
-    const mobile=w<760, ratio=w/h
+    const ratio=w/h
+    // 窄屏判定按"横向视角够不够"来，而不是只看宽度：宽高比 .46 时水平半视角只有 9.5°，
+    // 桌面那圈半径 8 的相框环有一半在画面外。只认 w<760 的话，凡是报出 ≥760 clientWidth
+    // 的情况（微信 webview 的怪视口、分屏、系统显示大小）都会掉进桌面分支——
+    // 相框按 8 铺、照片按 1.305 放大，人像看着小一号又偏右。竖屏一律走窄屏分支。
+    const mobile=w<760||ratio<.92
     burstWidth=T.MathUtils.clamp(ratio*.81,.43,1)
     pixels=degraded?1:Math.min(lite?1:1.45,window.devicePixelRatio||1)
     renderer.setPixelRatio(pixels)
@@ -442,6 +447,9 @@ export function createWorld(element, options) {
   frameId=requestAnimationFrame(tick)
   // 开发期调试入口（生产构建里 import.meta.env.DEV 为 false，会被摇掉）
   if(import.meta.env.DEV)globalThis.__aurora={degrade,probe:()=>({sampleFrames,sampleElapsed,probed,degraded})}
+  // 相框定位调试：手机上"点开照片偏右"这类问题必须量屏幕像素，不能靠看图猜。
+  // 只在 dev 里挂，生产构建会被摇掉。
+  if(import.meta.env.DEV)globalThis.__dbg={camera,gallery,giftBoxes,tree,controls,scene}
 
   return {
     config: tree.update,
